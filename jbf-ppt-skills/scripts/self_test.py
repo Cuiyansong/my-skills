@@ -73,6 +73,8 @@ date: 2026-11-04
 
 
 def main() -> int:
+    from pptx import Presentation
+
     results: list[tuple[str, bool, str]] = []
 
     def check(name: str, ok: bool, detail: str = ""):
@@ -112,9 +114,22 @@ def main() -> int:
     check("校验无错误", len(errors) == 0, "; ".join(errors))
     check("校验无空页", "空页" not in "; ".join(errors))
 
-    # 断言 6：占位符残留能被抓出（error 级别）
+    # 断言 6：目录页渲染全部条目
+    # 回归防护：_merge_blocks 会把连续列表项合并为单个多行块，
+    # 若只取 lines[0] 则目录页只会渲染第一条
+    _prs = Presentation(tmp)
+    _toc_slide = next(
+        s for s in _prs.slides
+        if any(sh.has_text_frame and "目  录" in sh.text_frame.text
+               for sh in s.shapes))
+    _toc_texts = [sh.text_frame.text.strip() for sh in _toc_slide.shapes
+                  if sh.has_text_frame and sh.text_frame.text.strip()]
+    check("目录页渲染全部条目",
+          "产品规划" in _toc_texts and "沟通协作计划" in _toc_texts,
+          f"条目文本={_toc_texts}")
+
+    # 断言 7：占位符残留能被抓出（error 级别）
     from validate import find_placeholders
-    from pptx import Presentation
     ph_deck = parse("---\ntitle: 占位符测试\nsubtitle: 此处补充一句话主旨\n---\n\n"
                     "# 01 章节\n\n## 1.1 页\n\n- TODO 补充内容\n")
     ph_file = os.path.join(tempfile.gettempdir(), "jbf_self_test_ph.pptx")
@@ -122,14 +137,14 @@ def main() -> int:
     ph_hits = find_placeholders(Presentation(ph_file))
     check("占位符残留被检测", len(ph_hits) >= 2, f"命中 {len(ph_hits)} 处")
 
-    # 断言 7：subtitle/period 为空时不再输出占位文字
+    # 断言 8：subtitle/period 为空时不再输出占位文字
     bare = parse("---\ntitle: 无副标题\n---\n\n# 01 章节\n\n## 1.1 页\n\n- 条目\n")
     bare_file = os.path.join(tempfile.gettempdir(), "jbf_self_test_bare.pptx")
     build(bare, style, bare_file)
     bare_hits = find_placeholders(Presentation(bare_file))
     check("空 subtitle 不产生占位文字", len(bare_hits) == 0, "; ".join(bare_hits))
 
-    # 断言 8：图片加载失败不静默（记入 warnings）
+    # 断言 9：图片加载失败不静默（记入 warnings）
     import builder as _builder
     from pptx.util import Inches
     _bprs = Presentation()
@@ -141,7 +156,7 @@ def main() -> int:
     check("图片失败可见化", len(_builder._WARNINGS) == 1,
           _builder._WARNINGS[0] if _builder._WARNINGS else "无警告")
 
-    # 断言 9：内容超出容量时告警不静默
+    # 断言 10：内容超出容量时告警不静默
     # 构造：20 条列表（几乎占满版心）+ 段落 + 又 20 条列表 → 后两块被丢弃
     over_lines = [f"- 列表项{i}" + "描述" * 10 for i in range(20)]
     over_lines += ["这是中间的段落文字"]
@@ -154,7 +169,7 @@ def main() -> int:
     check("内容超出容量有告警",
           any("未渲染" in w for w in over_warns), "; ".join(over_warns) or "无警告")
 
-    # 断言 10：视觉 QA（缺 LibreOffice 则跳过）
+    # 断言 11：视觉 QA（缺 LibreOffice 则跳过）
     import qa as _qa
     if _qa._soffice_bin() is None:
         check("视觉 QA（跳过：无 LibreOffice）", True, "skipped")
@@ -168,7 +183,7 @@ def main() -> int:
         check("正常 deck 无视觉问题", _qa_report.ok,
               "; ".join(i.detail for i in _qa_report.issues))
 
-        # 断言 11：视觉检查能抓出文字越界（validate.py 抓不到的那类）
+        # 断言 12：视觉检查能抓出文字越界（validate.py 抓不到的那类）
         big_deck = parse("---\ntitle: 越界\n---\n\n# 01 章节\n\n## 1.1 三十条\n\n"
                          + "\n".join(f"- 第{i}条" + "很长的描述文字" * 8
                                      for i in range(1, 31)))
@@ -179,6 +194,21 @@ def main() -> int:
         check("越界：结构校验不报但视觉 QA 抓到",
               len(big_v_errors) == 0 and not big_report.ok,
               f"结构错误={len(big_v_errors)}，视觉问题={len(big_report.issues)}")
+
+    # 断言 13：pptx → 单文件 HTML 转换
+    import to_html as _to_html
+    _html_path = os.path.join(tempfile.gettempdir(), "jbf_self_test.html")
+    _info = _to_html.convert(tmp, _html_path, title="自测")
+    _html = open(_html_path, encoding="utf-8").read()
+    check("HTML 生成成功", os.path.exists(_html_path),
+          f"{_info['slides']} 页 / {_info['size_kb']} KB")
+    check("HTML 页数与 pptx 一致",
+          _html.count('<section class="slide"') == _info["slides"],
+          f"{_html.count('<section class=\"slide\"')} sections")
+    _ext = _html.count("http://") + _html.count("https://")
+    check("HTML 自包含（无外部资源）", _ext == 0, f"外部引用 {_ext} 处")
+    check("HTML 含放映脚本与样式",
+          "function fit()" in _html and "#stage" in _html)
 
     # 输出结果
     passed = 0

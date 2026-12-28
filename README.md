@@ -8,7 +8,7 @@
 
 | 目录 | 名称 | 说明 | 运行依赖 |
 |---|---|---|---|
-| `jbf-ppt-skills/` | JBF 大数据 PPT 设计专家 | 从 Markdown 大纲生成京北方内部风格的 PowerPoint | Python 3.8+、python-pptx；视觉 QA 需 LibreOffice |
+| `jbf-ppt-skills/` | JBF 大数据 PPT 设计专家 | 从 Markdown 大纲生成京北方内部风格的 PowerPoint（并导出 HTML 幻灯片） | Python 3.8+、python-pptx；视觉 QA 需 LibreOffice |
 | `react-skills/` | React 前端专家 | React 组件化、状态管理、性能优化 | 无（纯指令） |
 | `backend-skills/` | 后端开发专家 | 架构设计、数据库、缓存、消息队列、微服务 | 无（纯指令） |
 | `task-planner-skills/` | Task Planner 专家 | 任务管理、日程规划、时间追踪、团队协作 | 无（纯指令） |
@@ -114,8 +114,14 @@ python scripts/build_deck.py examples/agentskills-intro.md -o 输出.pptx
 # 同时做视觉 QA（渲染图片 + 文字越界检查，需 LibreOffice）
 python scripts/build_deck.py 大纲.md -o 输出.pptx --qa
 
+# 同时导出单文件 HTML 幻灯片（图片内嵌，双击即放映）
+python scripts/build_deck.py 大纲.md -o 输出.pptx --html
+
 # 单独跑视觉 QA
 python scripts/qa.py 输出.pptx -o qa/ --cols 4
+
+# 单独做 pptx → HTML 转换
+python scripts/to_html.py 输出.pptx -o 输出.html
 
 # 可选参数
 python scripts/build_deck.py 大纲.md -o 输出.pptx \

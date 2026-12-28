@@ -185,19 +185,28 @@ def build_toc(slide, style, page: Page, page_num: int):
     _add_textbox(slide, 0.75, 3.58, 3.2, 0.42, ["CONTENTS"],
                  size=14.0, color="FFFFFF")
 
-    # 右侧目录条目
-    entries = [b.lines[0] for b in page.body if b.kind == "bullets" and b.lines]
-    # 若无条目，用章节标题兜底
+    # 右侧目录条目：展开所有 bullets 块的全部行（连续列表项会被 _merge_blocks
+    # 合并为单个多行块，因此不能只取 lines[0]）
+    entries = [line for b in page.body if b.kind == "bullets" for line in b.lines]
+    # 右侧目录条目区：从 top 到页脚上方可用高度内，按条目数动态排布
     top = 1.42
+    bottom_limit = 6.86
+    n = max(len(entries), 1)
+    step = min(1.17, (bottom_limit - top) / n)
+    card_h = min(0.72, step * 0.86)
+    size = max(9.0, min(16.0, card_h * 22.0))
+
     for i, entry in enumerate(entries):
         num, title = _split_entry(entry)
-        y = top + i * 1.17
-        _add_rect(slide, 5.15, y, 7.56, 0.72, style["light_blue"])
-        _add_rect(slide, 5.15, y, 0.09, 0.72, style["primary"])
-        _add_textbox(slide, 5.47, y + 0.14, 0.6, 0.43, [num or f"{i+1:02d}"],
-                     size=16.0, color=style["primary"], bold=True)
-        _add_textbox(slide, 6.15, y + 0.13, 5.5, 0.46, [title],
-                     size=16.0, color=style["primary_dark"], bold=True)
+        y = top + i * step
+        _add_rect(slide, 5.15, y, 7.56, card_h, style["light_blue"])
+        _add_rect(slide, 5.15, y, 0.09, card_h, style["primary"])
+        _add_textbox(slide, 5.47, y, 0.6, card_h, [num or f"{i+1:02d}"],
+                     size=size, color=style["primary"], bold=True,
+                     anchor=MSO_ANCHOR.MIDDLE)
+        _add_textbox(slide, 6.15, y, 5.5, card_h, [title],
+                     size=size, color=style["primary_dark"], bold=True,
+                     anchor=MSO_ANCHOR.MIDDLE)
 
     _add_header(slide, style, page_num=page_num)
 

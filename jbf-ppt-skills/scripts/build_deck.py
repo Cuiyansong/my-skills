@@ -5,6 +5,7 @@
     python scripts/build_deck.py input.md -o output.pptx --template path/to/template.pptx
     python scripts/build_deck.py input.md -o output.pptx --title "主题" --period "2026 Q4"
     python scripts/build_deck.py input.md -o output.pptx --qa      # 额外跑视觉 QA
+    python scripts/build_deck.py input.md -o output.pptx --html    # 同时导出 HTML 幻灯片
 
 默认模板：assets/template.pptx；缺失时回退内置默认样式。
 视觉 QA（--qa）需要 LibreOffice，缺则自动跳过并提示。
@@ -38,6 +39,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--qa", action="store_true",
                         help="生成后额外跑视觉 QA（渲染图片 + 文字越界检查，需 LibreOffice）")
     parser.add_argument("--qa-dir", default=None, help="视觉 QA 输出目录（默认 <输出名>_qa/）")
+    parser.add_argument("--html", action="store_true",
+                        help="同时导出单文件 HTML 幻灯片（默认与 pptx 同名）")
+    parser.add_argument("--html-out", default=None, help="HTML 输出路径（配合 --html）")
     args = parser.parse_args(argv)
 
     if not os.path.exists(args.input):
@@ -101,6 +105,14 @@ def main(argv: list[str] | None = None) -> int:
         return 1
 
     print(f"✓ 已生成 {args.output}（{len(deck.pages)} 页）")
+
+    # 可选：导出单文件 HTML 幻灯片
+    if args.html:
+        from to_html import convert as to_html
+        html_path = args.html_out or os.path.splitext(args.output)[0] + ".html"
+        info = to_html(args.output, html_path, title=deck.title)
+        print(f"✓ 已导出 {info['html']}（{info['slides']} 页，"
+              f"{info['size_kb']} KB，自包含可离线打开）")
 
     # 可选：视觉 QA（渲染后才可见的缺陷）
     if args.qa:

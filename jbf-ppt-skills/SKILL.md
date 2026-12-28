@@ -46,6 +46,13 @@ python scripts/build_deck.py 大纲.md -o 输出.pptx --qa
 # 输出：网格图 输出_qa/grid.jpg + 逐页图 + 文字越界检查
 ```
 
+5. 需要网页版时，加 `--html` 同时导出单文件 HTML 幻灯片：
+
+```bash
+python scripts/build_deck.py 大纲.md -o 输出.pptx --html
+# 输出：输出.html（图片内嵌，无外部依赖，双击即可放映）
+```
+
 ## 工作流程（重要）
 
 按以下步骤执行，不要跳过：
@@ -56,7 +63,8 @@ python scripts/build_deck.py 大纲.md -o 输出.pptx --qa
 4. **构建**：`scripts/builder.py` 按页面类型重建幻灯片（封面/目录/章节/内容/结束）。
 5. **校验**：`scripts/validate.py` 检查文件可打开、页数、空页、占位符残留、边界溢出。
 6. **视觉 QA**（推荐）：`scripts/qa.py` 渲染成图片，检查文字越界/压页脚，并生成缩略图网格。
-7. **反馈**：向用户报告生成结果与警告；若失败，说明原因。
+7. **HTML 导出**（可选）：`scripts/to_html.py` 把 pptx 转为单文件可放映的 HTML。
+8. **反馈**：向用户报告生成结果与警告；若失败，说明原因。
 
 ## 大纲格式
 
@@ -107,6 +115,28 @@ python scripts/qa.py 输出.pptx -o qa/ --cols 4 --dpi 110
 **依赖**：LibreOffice（`soffice`）、`pymupdf`、`Pillow`。缺 LibreOffice 时 `--qa` 自动跳过并提示，不影响主流程。
 
 **检验顺序建议**：`validate.py`（快，必跑）→ `qa.py`（慢，重要交付前跑）→ 人工看网格图确认排版。
+
+## HTML 导出（scripts/to_html.py）
+
+把任意 `.pptx` 转为**单文件、可离线执行的 HTML 幻灯片**（放映式）：
+
+```bash
+python scripts/to_html.py 输出.pptx              # 生成 输出.html
+python scripts/to_html.py 输出.pptx -o out.html --title "标题"
+```
+
+| 能力 | 说明 |
+|---|---|
+| 单文件自包含 | 图片以 data URI 内嵌并**按内容去重**，无外部请求，双击即开放映 |
+| 高保真还原 | 按 shape 几何绝对定位，DOM 顺序即 z-order；字体、字号、颜色、行距、对齐、垂直锚点、表格均保留 |
+| 放映交互 | 16:9 舞台自适应缩放；`←→ / 空格 / PageUp·Down` 翻页；`Home / End` 首尾页；`F` 全屏；点击左右翻页 |
+| 辅助信息 | 页码 HUD、顶部进度条、操作提示；`#N` 锚点可直达第 N 页 |
+| 打印友好 | `@media print` 下自动变为逐页长图，可直接打印或存 PDF |
+
+**依赖**：仅 python-pptx（与主流程一致），不需要 LibreOffice。
+
+**局限**：不支持渐变填充、阴影、艺术字与 SmartArt（降为纯色或无）；
+表格边框统一为 1px。如需像素级一致，请看 `qa.py` 渲染的图片。
 
 ## 自测
 
