@@ -25,7 +25,11 @@ from render import render_deck       # noqa: E402
 ASSETS_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
                           "assets")
 
-SHORT_KEYS = """←/→ 翻页 · T 主题 · O 目录 · F 全屏"""
+SHORT_KEYS = """←/→ 翻页 · P 播放 · T 主题 · O 目录 · F 全屏"""
+
+# 自动播放默认值（秒）
+DEFAULT_INTERVAL = 2.0
+DEFAULT_SLIDE_DELAY = 1.5
 
 
 def _read_asset(name: str) -> str:
@@ -40,7 +44,7 @@ def _strip_images(data: dict) -> dict:
     return data
 
 
-def build_document(data: dict, theme: str = "dark") -> str:
+def build_document(data: dict, theme: str = "dark", autoplay: dict | None = None) -> str:
     """组装完整的 HTML 文档。"""
     css = _read_asset("theme.css")
     js = _read_asset("runtime.js")
@@ -54,6 +58,13 @@ def build_document(data: dict, theme: str = "dark") -> str:
         "<script>try{var t=localStorage.getItem('jbf-hppt-theme');"
         "if(t)document.documentElement.dataset.theme=t;}catch(e){}</script>"
     )
+
+    ap_cfg = autoplay or {"enabled": False}
+    # 防止 JSON 里的 </script> 提前结束脚本块
+    ap_json = json.dumps(ap_cfg, ensure_ascii=False).replace("</", "<\\/")
+
+    play_btn = ('' if not ap_cfg.get("enabled") else
+                '<button data-nav="play" aria-label="自动播放">▶</button>')
 
     return f"""<!DOCTYPE html>
 <html lang="zh-CN" data-theme="{theme}">
@@ -79,6 +90,7 @@ def build_document(data: dict, theme: str = "dark") -> str:
 
 <div class="nav">
   <button data-nav="prev" aria-label="上一页">‹</button>
+  {play_btn}
   <div class="dots"></div>
   <button data-nav="next" aria-label="下一页">›</button>
 </div>
@@ -96,6 +108,7 @@ def build_document(data: dict, theme: str = "dark") -> str:
 
 <div class="hint">{SHORT_KEYS}</div>
 
+<script>window.__AUTOPLAY__ = {ap_json};</script>
 <script>
 {js}
 </script>
@@ -106,7 +119,7 @@ def build_document(data: dict, theme: str = "dark") -> str:
 
 def convert(pptx_path: str, html_path: str | None = None,
             title: str | None = None, theme: str = "dark",
-            images: bool = True) -> dict:
+            images: bool = True, autoplay: dict | None = None) -> dict:
     """pptx → HTML，返回统计信息。"""
     if not os.path.exists(pptx_path):
         raise FileNotFoundError(f"找不到文件：{pptx_path}")
@@ -118,7 +131,14 @@ def convert(pptx_path: str, html_path: str | None = None,
         data["title"] = title
 
     out = html_path or os.path.splitext(pptx_path)[0] + ".html"
-    doc = build_document(data, theme=theme)
+    if autoplay is None:      # 与 CLI 默认保持一致：启用，每步 2s
+        autoplay = {
+            "enabled": True,
+            "defaultDuration": DEFAULT_INTERVAL,
+            "slideDelay": DEFAULT_SLIDE_DELAY,
+            "slides": {},
+        }
+    doc = build_document(data, theme=theme, autoplay=autoplay)
     with open(out, "w", encoding="utf-8") as f:
         f.write(doc)
 
@@ -128,6 +148,25 @@ def convert(pptx_path: str, html_path: str | None = None,
         "slides": len(data.get("slides", [])),
         "size_kb": round(os.path.getsize(out) / 1024, 1),
     }
+
+
+def load_autoplay(args) -> dict:
+    """按 CLI 参数与配置文件构造自动播放配置。"""
+    cfg: dict = {
+        "enabled": not args.no_autoplay,
+        "defaultDuration": float(args.interval),
+        "slideDelay": float(args.slide_delay),
+        "slides": {},
+    }
+    if args.autoplay_config:
+        with open(args.autoplay_config, encoding="utf-8") as f:
+            user = json.load(f)
+        if "defaultDuration" in user:
+            cfg["defaultDuration"] = float(user["defaultDuration"])
+        if "slideDelay" in user:
+            cfg["slideDelay"] = float(user["slideDelay"])
+        cfg["slides"] = user.get("slides", {})
+    return cfg
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -142,11 +181,28 @@ def main(argv: list[str] | None = None) -> int:
                         help="不嵌入图片，产物更小")
     parser.add_argument("--json", action="store_true",
                         help="同时输出中间结构化数据 .json")
+    ap = parser.add_argument_group("自动播放")
+    ap.add_argument("--interval", type=float, default=DEFAULT_INTERVAL,
+                    help="每个元素停留时长（秒，默认 2）")
+    ap.add_argument("--slide-delay", type=float, default=DEFAULT_SLIDE_DELAY,
+                    help="一页播完到下一页的等待（秒，默认 1.5）")
+    ap.add_argument("--autoplay-config", default=None,
+                    help="自动播放配置文件（JSON，可按页指定 order / durations）")
+    ap.add_argument("--no-autoplay", action="store_true",
+                    help="不启用自动播放（默认启用）")
+    ap.add_argument("--dump-steps", action="store_true",
+                    help="打印每页的播放步骤编号清单，便于编写配置")
     args = parser.parse_args(argv)
 
     try:
+        cfg = load_autoplay(args)
+    except (OSError, ValueError) as e:
+        print(f"自动播放配置读取失败：{e}", file=sys.stderr)
+        return 2
+
+    try:
         info = convert(args.input, args.output, args.title,
-                       args.theme, images=not args.no_images)
+                       args.theme, images=not args.no_images, autoplay=cfg)
     except FileNotFoundError as e:
         print(f"错误：{e}", file=sys.stderr)
         return 1
@@ -167,6 +223,27 @@ def main(argv: list[str] | None = None) -> int:
     for s in info["data"].get("slides", []):
         types[s["type"]] = types.get(s["type"], 0) + 1
     print("  页面类型：" + " ".join(f"{k}×{v}" for k, v in sorted(types.items())))
+
+    if cfg["enabled"]:
+        n_custom = len(cfg.get("slides") or {})
+        print(f"  自动播放：每步 {cfg['defaultDuration']}s，"
+              f"翻页间隔 {cfg['slideDelay']}s"
+              + (f"，自定义 {n_custom} 页" if n_custom else ""))
+    else:
+        print("  自动播放：未启用（--no-autoplay）")
+
+    if args.dump_steps:
+        from render import describe_steps
+        print("\n播放步骤清单（编号可直接写进配置文件的 order）")
+        for r in describe_steps(info["data"]):
+            print(f"\n第 {r['page']} 页「{r['title']}」")
+            for i, label in enumerate(r["steps"]):
+                print(f"  {i}  {label}")
+        print("\n配置示例：")
+        print('  {"defaultDuration": 2, "slides": {')
+        print('    "4": {"order": [0, 2, 1, 3], "durations": [2, 2, 1.5, 2]},')
+        print('    "6": [1, 2]}}')
+
     return 0
 
 

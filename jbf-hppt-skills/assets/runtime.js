@@ -53,6 +53,9 @@
     idx = n;
     updateChrome();
     if (history.replaceState) history.replaceState(null, '', '#' + (idx + 1));
+
+    // 播放中翻页 → 新页继续演播
+    if (apRunning) playSlide(n);
   }
 
   function updateChrome() {
@@ -223,6 +226,8 @@
     } else if (k === 'f' || k === 'F') {
       if (document.fullscreenElement) document.exitFullscreen();
       else if (root.requestFullscreen) root.requestFullscreen();
+    } else if (k === 'p' || k === 'P') {
+      toggleAutoplay();
     }
   });
 
@@ -240,6 +245,117 @@
     if (Math.abs(dx) < 56 || Math.abs(dx) < Math.abs(dy)) return;
     dx < 0 ? show(idx + 1, 1) : show(idx - 1, -1);
   }, { passive: true });
+
+  /* ------------------------------------------------------------ 自动播放 */
+  var AP = window.__AUTOPLAY__ || null;
+  var playBtn = document.querySelector('[data-nav="play"]');
+  var apRunning = false;
+  var apToken = 0;
+  var apTimer = null;
+
+  /** 收集一页里需要逐个出场的元素（与 render.describe_steps 规则保持一致） */
+  function collectSteps(slide) {
+    var out = [];
+    Array.prototype.forEach.call(slide.children, function (ch) {
+      if (ch.matches('.grid, .foldable, .steps, .toc-list')) {
+        Array.prototype.forEach.call(ch.children, function (sub) {
+          if (!sub.classList.contains('extra')) out.push(sub);
+        });
+      } else {
+        out.push(ch);
+      }
+    });
+    return out;
+  }
+
+  function apWait(ms, token) {
+    return new Promise(function (resolve) {
+      apTimer = setTimeout(function () { resolve(token === apToken); }, ms);
+    });
+  }
+
+  /** 播放某一页：按配置顺序逐个显示，播完自动翻页 */
+  function playSlide(n) {
+    var token = ++apToken;
+    var slide = slides[n];
+    if (!slide) return;
+
+    var steps = collectSteps(slide);
+    slide.classList.add('steps-mode');
+    steps.forEach(function (el) {
+      el.setAttribute('data-step', '');
+      el.classList.remove('shown', 'step-current');
+    });
+
+    var cfg = (AP && AP.slides && AP.slides[String(n + 1)]) || {};
+    if (Array.isArray(cfg)) cfg = { durations: cfg };
+
+    var order = (cfg.order && cfg.order.length)
+      ? cfg.order
+      : steps.map(function (_, i) { return i; });
+    var durations = cfg.durations || [];
+    var dflt = (AP && AP.defaultDuration) || 2;
+    var slideDelay = (AP && AP.slideDelay != null) ? AP.slideDelay : 1.5;
+
+    (function next(k) {
+      if (token !== apToken) return;
+      if (k >= order.length) {
+        apWait(slideDelay * 1000, token).then(function (ok) {
+          if (!ok) return;
+          if (n + 1 < slides.length) show(n + 1, 1);
+          else stopAutoplay();
+        });
+        return;
+      }
+      var el = steps[order[k]];
+      steps.forEach(function (e) { e.classList.remove('step-current'); });
+      if (el) el.classList.add('shown', 'step-current');
+      var d = (durations[k] != null) ? durations[k] : dflt;
+      apWait((d || 2) * 1000, token).then(function (ok) {
+        if (ok) next(k + 1);
+      });
+    })(0);
+  }
+
+  function startAutoplay() {
+    if (!AP || !AP.enabled) return;
+    apRunning = true;
+    if (playBtn) {
+      playBtn.textContent = '⏸';
+      playBtn.classList.add('playing');
+      playBtn.setAttribute('aria-label', '暂停播放');
+    }
+    playSlide(idx);
+  }
+
+  function stopAutoplay() {
+    apRunning = false;
+    apToken++;
+    clearTimeout(apTimer);
+    Array.prototype.forEach.call(
+      document.querySelectorAll('.slide.steps-mode'),
+      function (s) { s.classList.remove('steps-mode'); });
+    if (playBtn) {
+      playBtn.textContent = '▶';
+      playBtn.classList.remove('playing');
+      playBtn.setAttribute('aria-label', '自动播放');
+    }
+  }
+
+  function toggleAutoplay() {
+    apRunning ? stopAutoplay() : startAutoplay();
+  }
+
+  if (playBtn) {
+    if (!AP || !AP.enabled) {
+      playBtn.style.display = 'none';
+    } else {
+      playBtn.addEventListener('click', function (e) {
+        e.stopPropagation();
+        toggleAutoplay();
+      });
+    }
+  }
 
   /* ------------------------------------------------------ 初始态与提示 */
   var initial = parseInt(String(location.hash).replace('#', ''), 10);

@@ -29,6 +29,12 @@ python scripts/build_html.py 演示.pptx -o out.html
 python scripts/build_html.py 演示.pptx --theme light      # 默认明亮主题
 python scripts/build_html.py 演示.pptx --no-images        # 不嵌图片，体积更小
 python scripts/build_html.py 演示.pptx --json             # 另存中间结构化数据
+
+# 自动播放（默认启用，每步 2s）
+python scripts/build_html.py 演示.pptx --interval 3 --slide-delay 2
+python scripts/build_html.py 演示.pptx --dump-steps       # 打印每页步骤编号
+python scripts/build_html.py 演示.pptx --autoplay-config ap.json  # 按页定制
+python scripts/build_html.py 演示.pptx --no-autoplay      # 关闭自动播放
 ```
 
 无参数时输出与 pptx 同名的 `.html`。
@@ -52,6 +58,7 @@ python scripts/build_html.py 演示.pptx --json             # 另存中间结构
 | 点击交互 | 见下表 |
 | 目录 | `O` 键或左下角按钮呼出全页目录，点击直达；TOC 页条目也可直接点击跳转 |
 | 全屏 | `F` 键 |
+| **自动播放** | 点击 `▶` 或按 `P`，页内元素逐个出场，播完自动翻页；默认每步 2s、从左到右从上到下 |
 | 响应式 | 手机单列、桌面多列网格；内容自动垂直居中且溢出可滚动 |
 | 打印 | `@media print` 下逐页铺满 A4 横向，可直接打印或存 PDF |
 
@@ -65,6 +72,20 @@ python scripts/build_html.py 演示.pptx --json             # 另存中间结构
 | 图片 `figure img` | 灯箱放大，点击任意处关闭 |
 | 「展开全部」按钮 | 条目超过 6 条时折叠，点击展开 |
 | 左右空白区 | 上一页 / 下一页 |
+
+## 自动播放
+
+详见 [`references/AUTOPLAY.md`](references/AUTOPLAY.md)。要点：
+
+- **默认开启**：每步 2s、从左到右从上到下（即渲染顺序），点 `▶` / `P` 开始
+- **播完自动翻页**，最后一页播完自动停止；暂停时元素全部恢复可见
+- 静态查看不受影响，不点播放时元素照常显示
+- 按页定制：`--dump-steps` 拿到步骤编号 → 写 JSON →
+  `--autoplay-config ap.json`，可分别指定 `order` 与 `durations`
+
+```json
+{"slides": {"4": {"order": [0,2,1,3], "durations": [2,1.5,3,2]}}}
+```
 
 ## 设计语言与样式定制
 
@@ -113,7 +134,7 @@ python scripts/build_html.py 演示.pptx --json             # 另存中间结构
 ## 自测
 
 ```bash
-python scripts/self_test.py     # 37 项断言，不依赖外部 pptx
+python scripts/self_test.py     # 54 项断言，不依赖外部 pptx
 ```
 
 规范遵循 agentskills.io（`skills-ref validate`）。
@@ -128,7 +149,8 @@ jbf-hppt-skills/
 │   └── runtime.js       # 翻页 / 主题 / 聚焦 / 灯箱 / 目录
 ├── references/
 │   ├── DESIGN_SYSTEM.md # 视觉规范
-│   └── SLIDE_MAPPING.md # 页面类型与提取规则
+│   ├── SLIDE_MAPPING.md # 页面类型与提取规则
+│   └── AUTOPLAY.md      # 自动播放与配置格式
 ├── scripts/
 │   ├── extract.py       # pptx → 结构化数据
 │   ├── render.py        # 结构化数据 → HTML 片段

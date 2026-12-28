@@ -475,3 +475,26 @@ figcaption { color: var(--muted); font-size: var(--fs-xs); margin-top: 6px; }
 /* 结束页与通用对齐（避免把样式写进 render.py 的内联 style） */
 .center { text-align: center; }
 .thanks-sub { margin-top: 8px; }
+
+/* ==========================================================================
+   自动播放（播放模式）
+   - 播放时给当前页加 .steps-mode，页内元素逐个淡入
+   - 未出场元素用 [data-step]:not(.shown) 隐藏
+   ========================================================================== */
+.slide.steps-mode [data-step] {
+  opacity: 0;
+  transform: translateY(14px);
+  transition: opacity .5s ease, transform .5s ease;
+}
+.slide.steps-mode [data-step].shown {
+  opacity: 1;
+  transform: none;
+}
+/* 当前正在展示的步骤：轻微提亮强调，避免多个元素同时"高亮" */
+.slide.steps-mode [data-step].step-current {
+  box-shadow: 0 0 0 1px var(--hl-line);
+}
+
+/* 播放控制按钮 */
+.nav button[data-nav="play"] { font-size: var(--fs-sm); min-width: 34px; }
+.nav button[data-nav="play"].playing { color: var(--cyan); }

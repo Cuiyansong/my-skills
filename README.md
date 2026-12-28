@@ -153,18 +153,26 @@ python scripts/build_html.py 演示.pptx                  # → 演示.html
 python scripts/build_html.py 演示.pptx --theme light    # 默认明亮主题
 python scripts/build_html.py 演示.pptx --no-images      # 不嵌图片，体积更小
 python scripts/build_html.py 演示.pptx --json           # 另存结构化数据
+
+# 自动播放（默认启用，每步 2s、从左到右从上到下）
+python scripts/build_html.py 演示.pptx --interval 3 --slide-delay 2
+python scripts/build_html.py 演示.pptx --dump-steps     # 打印每页步骤编号
+python scripts/build_html.py 演示.pptx --autoplay-config ap.json
+python scripts/build_html.py 演示.pptx --no-autoplay
 ```
 
 | 能力 | 说明 |
 |---|---|
 | 翻页 | `←→` `空格` `Home` `End`、点击左右空白区、触摸滑动、底部导航点 |
+| 自动播放 | 点 `▶` / 按 `P`，页内元素逐个出场，播完自动翻页；按页可定制顺序与时长 |
 | 主题 | 暗色 / 明亮，`T` 键或右上角按钮切换，`localStorage` 记忆 |
 | 点击交互 | 卡片聚焦、表格行高亮、目录条目跳转、图片灯箱、长列表折叠 |
 | 目录 | `O` 键或左下角按钮呼出全页目录，点击直达 |
 | 其他 | `F` 全屏、顶部进度条、页码、响应式、打印友好 |
 
 设计规范见 `jbf-hppt-skills/references/DESIGN_SYSTEM.md`，页面类型与提取规则见
-`jbf-hppt-skills/references/SLIDE_MAPPING.md`。
+`jbf-hppt-skills/references/SLIDE_MAPPING.md`，自动播放配置见
+`jbf-hppt-skills/references/AUTOPLAY.md`。
 
 > 两个技能的分工：`jbf-ppt-skills` 的 `to_html.py` 是**像素级保真还原**
 > （绝对定位、体积大、与 PPT 一模一样）；`jbf-hppt-skills` 是**内容重排**

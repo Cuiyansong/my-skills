@@ -217,9 +217,55 @@ def main() -> int:
     info2 = convert(pptx, os.path.join(tmpdir, "noimg.html"), images=False)
     check("--no-images 可选", info2["size_kb"] > 0, f'{info2["size_kb"]} KB')
 
+    # --- 自动播放 ---
+    from render import describe_steps
+    _base = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    _ap_ok = 'window.__AUTOPLAY__' in doc and '"enabled": true' in doc
+    check("默认启用自动播放", _ap_ok)
+    check("含播放按钮", 'data-nav="play"' in doc)
+    check("含阶段动画样式", "steps-mode" in doc and "data-step" in doc)
+    check("默认 2s 间隔", '"defaultDuration": 2.0' in doc,
+          doc[doc.find("__AUTOPLAY__"):][:90])
+
+    # 关闭自动播放
+    _noap = build_document(data, autoplay={"enabled": False})
+    check("--no-autoplay 不注入播放按钮",
+          '<button data-nav="play"' not in _noap
+          and '"enabled": false' in _noap)
+
+    # 自定义间隔
+    _i3 = build_document(data, autoplay={"enabled": True,
+                                         "defaultDuration": 3.5,
+                                         "slideDelay": 1.0, "slides": {}})
+    check("--interval 生效", '"defaultDuration": 3.5' in _i3)
+
+    # 按页自定义顺序与时长
+    _custom = build_document(data, autoplay={
+        "enabled": True, "defaultDuration": 2.0, "slideDelay": 1.5,
+        "slides": {"4": {"order": [2, 1, 0], "durations": [1.0, 3.0, 2.0]}}})
+    check("配置可指定每页 order/durations",
+          '"order": [2, 1, 0]' in _custom and '"durations": [1.0, 3.0, 2.0]' in _custom)
+
+    # describe_steps 与实际渲染的步骤元素数一致（前后端规则不能漂移）
+    _steps = describe_steps(data)
+    check("describe_steps 覆盖每页", len(_steps) == len(slides),
+          f"{len(_steps)} 页")
+    check("每页至少 1 个步骤",
+          all(len(r["steps"]) >= 1 for r in _steps),
+          str([len(r["steps"]) for r in _steps]))
+
+    # 前端 collectSteps 展开的容器类名，必须与 render.py 输出的容器对得上
+    _rt = open(os.path.join(_base, "assets", "runtime.js"), encoding="utf-8").read()
+    _containers = all(c in _rt for c in
+                      (".grid", ".foldable", ".steps", ".toc-list"))
+    check("前端 collectSteps 与渲染容器一致", _containers)
+    check("播放逻辑含自动翻页与停止",
+          "show(n + 1, 1)" in _rt and "stopAutoplay()" in _rt)
+    check("支持按页配置 order/durations",
+          "cfg.order" in _rt and "cfg.durations" in _rt)
+
     # --- 样式令牌与文档的一致性（防止漂移）---
     import re as _re
-    _base = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     _css = open(os.path.join(_base, "assets/theme.css"), encoding="utf-8").read()
     _doc = open(os.path.join(_base, "references/DESIGN_SYSTEM.md"),
                 encoding="utf-8").read()

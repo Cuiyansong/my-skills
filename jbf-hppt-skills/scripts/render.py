@@ -216,3 +216,69 @@ def render_deck(data: dict) -> str:
     slides = data.get("slides", [])
     targets = build_targets(slides)
     return "\n".join(render_slide(s, i, targets) for i, s in enumerate(slides))
+
+
+# ---------------------------------------------------------------------------
+# 自动播放步骤描述（与 assets/runtime.js 的 collectSteps 规则一一对应）
+# ---------------------------------------------------------------------------
+
+def _short(text: str, n: int = 16) -> str:
+    text = " ".join((text or "").split())
+    return text if len(text) <= n else text[:n] + "…"
+
+
+def describe_steps(data: dict) -> list[dict]:
+    """返回每页的自动播放步骤清单，供 --dump-steps 与配置编写使用。
+
+    步骤粒度与前端 collectSteps 完全一致：
+      页头 1 步；items / steps / toc 容器按子项展开；
+      table / tags / note / figure 各算 1 步。
+    """
+    out: list[dict] = []
+    for i, slide in enumerate(data.get("slides", []), start=1):
+        stype = slide.get("type", "content")
+        steps: list[str] = []
+
+        if stype == "cover":
+            steps.append(_short(slide.get("title", "")) or "封面")
+            rest = slide.get("meta", [])[1:]
+            if rest:
+                steps.append("标签组（" + _short("、".join(rest), 20) + "）")
+
+        elif stype == "section":
+            steps.append(f'{slide.get("num","")} {slide.get("title","")}'.strip())
+            if slide.get("tags"):
+                steps.append("标签组（" + _short("、".join(slide["tags"]), 20) + "）")
+
+        elif stype == "toc":
+            steps.append("目录标题")
+            entries = []
+            for b in slide.get("blocks", []):
+                if b.get("kind") == "toc":
+                    entries = b.get("entries", [])
+            for e in entries:
+                steps.append(f'{e.get("num","")} {e.get("title","")}'.strip())
+
+        elif stype == "thanks":
+            steps.append(slide.get("title", "THANKS"))
+
+        else:
+            head = " ".join(x for x in (slide.get("num", ""), slide.get("title", "")) if x)
+            steps.append(head or "页头")
+            for b in slide.get("blocks", []):
+                kind = b.get("kind")
+                if kind in ("items", "steps"):
+                    for it in b.get("items", []):
+                        steps.append(_short(it.get("title") or it.get("text") or ""))
+                elif kind == "table":
+                    steps.append(f'表格（{len(b.get("rows", []))} 行）')
+                elif kind == "tags":
+                    steps.append("标签组")
+                elif kind == "paragraph":
+                    steps.append(_short(b.get("text", "")))
+                elif kind == "image":
+                    steps.append("图片")
+
+        out.append({"page": i, "type": stype,
+                    "title": slide.get("title", ""), "steps": steps})
+    return out
