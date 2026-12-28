@@ -68,7 +68,7 @@ def build_document(data: dict, theme: str = "dark") -> str:
 </head>
 <body>
 <div class="bg"></div>
-<div class="progress" style="width:0"></div>
+<div class="progress"></div>
 
 <button class="theme-btn" aria-label="切换主题">☀</button>
 <button class="outline-btn" aria-label="打开目录">☰ 目录</button>

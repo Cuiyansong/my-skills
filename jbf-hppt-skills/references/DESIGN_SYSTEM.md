@@ -20,6 +20,14 @@
 | `--line` | `rgba(148,163,184,.16)` | `rgba(15,23,42,.12)` | 描边 |
 | `--card` | `rgba(15,25,48,.72)` | `rgba(255,255,255,.88)` | 卡片底 |
 | `--hl-bg` / `--hl-line` | 青色低透明 | 深青低透明 | 高亮底/边 |
+| `--card-solid` | `#0f1930` | `#ffffff` | 不透明卡片底 |
+| `--glow-1` / `--glow-2` | 蓝/紫低透明 | 淡青/淡紫 | 背景径向光晕 |
+| `--shadow` | 黑色 45% | 深蓝 12% | 卡片阴影 |
+| `--scrim` | 深黑 82% | 浅灰 90% | 遮罩层（目录/灯箱）|
+
+> 颜色全量定义在 `assets/theme.css` 的 `:root` 与 `html[data-theme="light"]`
+> 两个块里，两者变量名一一对应（共 17 个）。`self_test.py` 会断言这一点，
+> 并校验本表里的色值是否与 CSS 一致——避免改了 CSS 忘了改文档。
 
 背景光晕用 `--glow-1` / `--glow-2` 两个径向渐变，位于 `.bg`，随主题变淡。
 
@@ -27,16 +35,28 @@
 
 - 字体栈：`-apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif`
 - 行高：正文 `1.7`，标题 `1.16 ~ 1.3`
-- 字号全部使用 `clamp()`，随视口连续缩放：
+- 字号全部 token 化（`--fs-*`），定义在 `theme.css` 的 `:root`，
+  规则里只用 `var(--fs-*)`，不再写裸 `px` / `clamp()`。
 
-| 元素 | 字号 |
-|---|---|
-| `h1`（封面） | `clamp(28px, 4.6vw, 54px)` |
-| `h2`（页标题） | `clamp(22px, 2.6vw, 34px)` |
-| `h3` | `clamp(16px, 1.5vw, 19px)` |
-| `.lead` 导语 | `clamp(15px, 1.3vw, 18px)` |
-| `p` 正文 | `clamp(14px, 1.15vw, 16px)` |
-| `.kicker` / `.badge` | `12px` |
+| Token | 值 | 用于 |
+|---|---|---|
+| `--fs-2xs` | `11px` | `.kbd` |
+| `--fs-xs` | `12px` | `.kicker` `.badge` `.counter` `figcaption` |
+| `--fs-sm` | `clamp(12px, 1vw, 13px)` | `.tags span` `.nav button` `.fold-more` |
+| `--fs-cap` | `clamp(12px, 1vw, 14px)` | `.metric p` |
+| `--fs-base` | `clamp(13px, 1.05vw, 15px)` | `p` `.item p` `.step p` `table` |
+| `--fs-toc` | `clamp(14px, 1.2vw, 16px)` | `.toc-entry` `.outline li` |
+| `--fs-item` | `clamp(15px, 1.3vw, 17px)` | `.item b` `.step b` |
+| `--fs-lead` | `clamp(15px, 1.3vw, 18px)` | `.lead` |
+| `--fs-icon` | `16px` | `.theme-btn` 图标 |
+| `--fs-h3` | `clamp(16px, 1.5vw, 19px)` | `h3` |
+| `--fs-metric` | `clamp(20px, 2.2vw, 28px)` | `.metric b` |
+| `--fs-h2` | `clamp(22px, 2.6vw, 34px)` | `h2` |
+| `--fs-section-title` | `clamp(24px, 3.2vw, 40px)` | `.section-title` |
+| `--fs-h1` | `clamp(28px, 4.6vw, 54px)` | `h1` |
+| `--fs-section` | `clamp(52px, 9vw, 120px)` | `.section-num` |
+
+> 字号令牌只定义在 `:root`（不随主题变），因此不需在 `light` 块重复。
 
 ## 3. 间距与圆角
 
@@ -93,7 +113,26 @@
 
 `@media print` 会隐藏以上全部固定 UI，并按页输出。
 
-## 7. 可访问性
+## 7. 如何改风格（单一数据源）
+
+改样式**只需动 `assets/theme.css`**，不用碰 Python：
+
+| 想改什么 | 改哪里 | 影响范围 |
+|---|---|---|
+| 主色调 | `:root` 的 `--cyan` / `--violet` | 全部强调色、高亮、进度条 |
+| 明亮主题配色 | `html[data-theme="light"]` 块 | 切到明亮主题时 |
+| 文字层级 | `:root` 的 `--fs-*` | 全部字号（响应式自动跟随）|
+| 卡片圆角/描边 | `.card` `.item` 的 `border-radius` / `border` | 对应组件 |
+| 版心宽度与内边距 | `.slide` 的 `padding` 与 `max-width` | 全部页面 |
+
+约束（由 `self_test.py` 强制）：
+
+1. 颜色只能用 `var(--*)`，**不允许**在 Python 里写 `#RRGGBB`。
+2. 字号只能用 `var(--fs-*)`，**不允许**在规则里写裸 `px` / `clamp()`。
+3. 两套主题的颜色变量必须成对（同名）。
+4. 布局样式必须留在 CSS，**不允许**在 `render.py` 写内联 `style="…"`。
+
+## 8. 可访问性
 
 - 所有图标按钮带 `aria-label`
 - 键盘可达：`←→` `空格` `Home` `End` `T` `O` `F` `Esc`

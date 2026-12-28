@@ -217,6 +217,43 @@ def main() -> int:
     info2 = convert(pptx, os.path.join(tmpdir, "noimg.html"), images=False)
     check("--no-images 可选", info2["size_kb"] > 0, f'{info2["size_kb"]} KB')
 
+    # --- 样式令牌与文档的一致性（防止漂移）---
+    import re as _re
+    _base = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    _css = open(os.path.join(_base, "assets/theme.css"), encoding="utf-8").read()
+    _doc = open(os.path.join(_base, "references/DESIGN_SYSTEM.md"),
+                encoding="utf-8").read()
+
+    _dark_blk, _light_blk = _css.split('html[data-theme="light"]', 1)
+    _dark = dict(_re.findall(r"--([\w-]+):\s*([^;]+);", _dark_blk))
+    _light = dict(_re.findall(r"--([\w-]+):\s*([^;]+);", _light_blk))
+
+    # 颜色变量必须成对（字号令牌不随主题变，不参与对比）
+    _dark_color = {k for k in _dark if not k.startswith("fs-")}
+    check("双主题颜色变量成对", _dark_color == set(_light),
+          f"dark {len(_dark_color)} / light {len(_light)}")
+
+    # 主色值必须能在规范文档里找到（改了 CSS 忘了改文档就会报）
+    _miss = [k for k in ("bg", "ink", "muted", "cyan", "violet",
+                         "mint", "amber", "rose")
+             if _dark[k].strip().lower() not in _doc.lower()]
+    check("文档与 theme.css 色值一致", not _miss, f"不一致：{_miss}")
+
+    # 字号必须全部走 token（只允许 token 定义行本身）
+    _raw_fs = [l for l in _css.split("\n")
+               if _re.search(r"font-size:\s*(clamp\(|[0-9]+px)", l)]
+    check("字号全部 token 化", not _raw_fs, f"{len(_raw_fs)} 处裸字号")
+    check("字号令牌在 :root 中定义",
+          "--fs-h1:" in _css and "--fs-base:" in _css)
+
+    # 代码里不允许泄漏内联样式或硬编码色值
+    _leak = []
+    for _f in ("render.py", "extract.py", "build_html.py"):
+        _src = open(os.path.join(_base, "scripts", _f), encoding="utf-8").read()
+        if 'style="' in _src or _re.search(r"#[0-9a-fA-F]{6}", _src):
+            _leak.append(_f)
+    check("代码无内联样式/硬编码色", not _leak, f"泄漏：{_leak}")
+
     passed = 0
     for name, ok, detail in results:
         print(("✓ " if ok else "✗ ") + name + (f"  [{detail}]" if detail else ""))

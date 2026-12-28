@@ -177,9 +177,9 @@ def render_slide(slide: dict, index: int, targets: dict[str, int]) -> str:
 
     elif stype == "thanks":
         parts.append(
-            f'<div style="text-align:center">'
+            f'<div class="center">'
             f'<h1><span>{esc(title or "THANKS")}</span></h1>'
-            f'<p class="lead" style="margin-top:8px">感谢观看</p></div>')
+            f'<p class="lead thanks-sub">感谢观看</p></div>')
 
     else:
         head = ""

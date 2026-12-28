@@ -66,10 +66,23 @@ python scripts/build_html.py 演示.pptx --json             # 另存中间结构
 | 「展开全部」按钮 | 条目超过 6 条时折叠，点击展开 |
 | 左右空白区 | 上一页 / 下一页 |
 
-## 设计语言
+## 设计语言与样式定制
 
-视觉基调取自 `examples/测试智能体平台售前介绍-移动版.html`，要点见
-[`references/DESIGN_SYSTEM.md`](references/DESIGN_SYSTEM.md)：
+样式的**唯一数据源是 `assets/theme.css`**，规范说明是
+[`references/DESIGN_SYSTEM.md`](references/DESIGN_SYSTEM.md)。
+改风格只动 CSS，不用改 Python：
+
+| 想改什么 | 改哪里 |
+|---|---|
+| 主色调 | `:root` 的 `--cyan` / `--violet` |
+| 明亮主题配色 | `html[data-theme="light"]` 块 |
+| 全部字号 | `:root` 的 `--fs-*` 令牌 |
+| 组件样式 | 对应类名规则 |
+
+约束由 `self_test.py` 强制：颜色只用 `var(--*)`、字号只用 `var(--fs-*)`、
+两套主题变量必须成对、Python 里不允许内联 `style`。
+
+视觉基调取自 `examples/测试智能体平台售前介绍-移动版.html`：
 
 - 深色底 `#05080f` + 径向光晕；强调色青 `#22d3ee`、紫 `#a78bfa`
 - 卡片化组件：`card` / `item` / `metric` / `step` / `tags` / `note`
