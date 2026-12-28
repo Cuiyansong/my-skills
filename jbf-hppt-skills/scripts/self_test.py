@@ -16,7 +16,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from extract import extract, SECTION_NUM_RE      # noqa: E402
 from render import render_deck, build_targets    # noqa: E402
-from build_html import convert, build_document   # noqa: E402
+from build_html import convert, build_document, load_autoplay   # noqa: E402
 
 
 # ---------------------------------------------------------------------------
@@ -220,6 +220,8 @@ def main() -> int:
     # --- 自动播放 ---
     from render import describe_steps
     _base = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    _css = open(os.path.join(_base, "assets/theme.css"), encoding="utf-8").read()
+    _rt = open(os.path.join(_base, "assets", "runtime.js"), encoding="utf-8").read()
     _ap_ok = 'window.__AUTOPLAY__' in doc and '"enabled": true' in doc
     check("默认启用自动播放", _ap_ok)
     check("含播放按钮", 'data-nav="play"' in doc)
@@ -246,6 +248,20 @@ def main() -> int:
     check("配置可指定每页 order/durations",
           '"order": [2, 1, 0]' in _custom and '"durations": [1.0, 3.0, 2.0]' in _custom)
 
+    # 轮流聚焦（focus 模式）
+    from argparse import Namespace as _NS
+    _fp = load_autoplay(_NS(no_autoplay=False, interval=2.0, slide_delay=1.5,
+                            autoplay_config=None, focus_pages="4,6"))
+    check("--focus-pages 生效",
+          _fp["slides"]["4"].get("focus") is True
+          and _fp["slides"]["6"].get("focus") is True,
+          str(_fp["slides"]))
+    _fc = build_document(data, autoplay={
+        "enabled": True, "defaultDuration": 2.0, "slideDelay": 1.5,
+        "slides": {"4": {"focus": True}}})
+    check("focus 配置注入页面", '"focus": true' in _fc)
+    check("运行时支持轮流聚焦", "cfg.focus" in _rt and "runFocus" in _rt)
+
     # describe_steps 与实际渲染的步骤元素数一致（前后端规则不能漂移）
     _steps = describe_steps(data)
     check("describe_steps 覆盖每页", len(_steps) == len(slides),
@@ -255,7 +271,6 @@ def main() -> int:
           str([len(r["steps"]) for r in _steps]))
 
     # 前端 collectSteps 展开的容器类名，必须与 render.py 输出的容器对得上
-    _rt = open(os.path.join(_base, "assets", "runtime.js"), encoding="utf-8").read()
     _containers = all(c in _rt for c in
                       (".grid", ".foldable", ".steps", ".toc-list"))
     check("前端 collectSteps 与渲染容器一致", _containers)

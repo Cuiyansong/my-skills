@@ -166,6 +166,20 @@ def load_autoplay(args) -> dict:
         if "slideDelay" in user:
             cfg["slideDelay"] = float(user["slideDelay"])
         cfg["slides"] = user.get("slides", {})
+
+    # --focus-pages：把这些页的 focus 置为 true（自动选中本页卡片）
+    if getattr(args, "focus_pages", None):
+        for tok in args.focus_pages.split(","):
+            tok = tok.strip()
+            if not tok:
+                continue
+            slot = cfg["slides"].get(tok)
+            if slot is None:
+                cfg["slides"][tok] = {"focus": True}
+            elif isinstance(slot, list):
+                cfg["slides"][tok] = {"durations": slot, "focus": True}
+            else:
+                slot["focus"] = True
     return cfg
 
 
@@ -192,6 +206,8 @@ def main(argv: list[str] | None = None) -> int:
                     help="不启用自动播放（默认启用）")
     ap.add_argument("--dump-steps", action="store_true",
                     help="打印每页的播放步骤编号清单，便于编写配置")
+    ap.add_argument("--focus-pages", default=None,
+                    help="这些页的卡片改为轮流聚焦（而非逐个出现），逗号分隔页码，如 4,6")
     args = parser.parse_args(argv)
 
     try:

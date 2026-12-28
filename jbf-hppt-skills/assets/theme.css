@@ -495,6 +495,17 @@ figcaption { color: var(--muted); font-size: var(--fs-xs); margin-top: 6px; }
   box-shadow: 0 0 0 1px var(--hl-line);
 }
 
+/* 轮流聚焦（focus 模式）：卡片保持可见，按序高亮当前项、其余淡化 */
+.slide.steps-mode [data-step].active {
+  border-color: var(--cyan);
+  box-shadow: 0 0 0 1px var(--cyan), 0 0 26px -6px var(--cyan);
+  transform: translateY(-2px);
+}
+/* 优先级需高于 .steps-mode [data-step].shown，否则淡化会被 opacity:1 盖掉 */
+.slide.steps-mode.spotlight [data-step].shown:not(.active) {
+  opacity: .34;
+}
+
 /* 播放控制按钮 */
 .nav button[data-nav="play"] { font-size: var(--fs-sm); min-width: 34px; }
 .nav button[data-nav="play"].playing { color: var(--cyan); }

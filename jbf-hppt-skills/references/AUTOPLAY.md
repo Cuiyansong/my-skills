@@ -26,6 +26,7 @@
 | 播放中翻页（`←→`、点击、滑动） | 新页自动从第 1 步继续播 |
 | 播放中再点 `▶`（已变 `⏸`） | 暂停，页内元素全部显示 |
 | 最后一页播完 | 自动停止，按钮回到 `▶` |
+| `--focus-pages` 指定的页 | 卡片改为「轮流聚焦」而非逐个出现，见 §6 |
 
 **静态查看不受影响**：不点播放时，所有元素照常显示，自动播放只是多了一个能力。
 
@@ -96,7 +97,48 @@ JSON，通过 `--autoplay-config` 传入：
 所以 `order: [3, 2, 1, 0]` + `durations: [1, 2, 3, 4]` 表示
 「先出 3 号停 1 秒，再出 2 号停 2 秒…」。
 
-## 6. 动画与样式
+## 6. 轮流聚焦（focus 模式）
+
+默认自动播放是「元素逐个出现并累积显示」。某页的卡片（`.item` / `.metric`）
+可以改成**轮流聚焦**：卡片一开始就全部在场，然后依次高亮当前项、其余淡化。
+
+```bash
+python scripts/build_html.py 演示.pptx --focus-pages 4        # 第 4 页
+python scripts/build_html.py 演示.pptx --focus-pages 4,6,9    # 多页
+```
+
+等价于配置文件：
+
+```json
+{"slides": {"4": {"focus": true}}}
+```
+
+**时序**（以第 4 页三张卡片为例）：
+
+1. 页头淡入，停留 `defaultDuration`
+2. 三张卡片同时出现在场上
+3. 依次高亮：适用场景 → 使用方式 → 应用构建，每项停留 `durations[k]`
+4. 全部高亮完毕后自动翻页
+
+`focus` 也可用数组精确指定参与轮流聚焦的步骤序号：
+
+```json
+{"slides": {"4": {"focus": [1, 2, 3], "durations": [2, 1.5, 3]}}}
+```
+
+| 写法 | 含义 |
+|---|---|
+| `"focus": true` | 自动选中本页所有 `.item` / `.metric` 卡片 |
+| `"focus": [1, 2, 3]` | 只让这些步骤参与（`--dump-steps` 的序号） |
+| 省略 `focus` | 默认行为：逐个出现、累积显示 |
+
+> **注意**：启用 `focus` 后，`durations` 对应的是 **focus 顺序**；
+> 本页其余步骤（如页头）使用 `defaultDuration`。
+
+聚焦态用的是与手动点击相同的 `.active` / `.spotlight` 样式，
+所以播放中手动点卡片、或暂停后点卡片，行为一致。
+
+## 7. 动画与样式
 
 播放时给当前页加 `.steps-mode`，元素靠 `[data-step]` 控制：
 
@@ -112,7 +154,7 @@ JSON，通过 `--autoplay-config` 传入：
 - 暂停不清除已出场的元素，只冻结节奏
 - 想改淡入时长，改 `assets/theme.css` 里那两行 `transition`
 
-## 7. 示例
+## 8. 示例
 
 ```bash
 # 默认（每步 2s）
@@ -128,11 +170,14 @@ cat > ap.json <<'EOF'
 EOF
 python scripts/build_html.py 演示.pptx --autoplay-config ap.json
 
+# 第 4 页的卡片改为轮流聚焦
+python scripts/build_html.py 演示.pptx --focus-pages 4
+
 # 关闭自动播放（不生成播放按钮）
 python scripts/build_html.py 演示.pptx --no-autoplay
 ```
 
-## 8. 已知局限
+## 9. 已知局限
 
 - 只支持「出现」这一种动画（淡入 + 上移）；不支持飞入、缩放、路径动画。
 - 表格按整块出现，不支持逐行动画。

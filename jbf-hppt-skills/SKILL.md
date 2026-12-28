@@ -34,6 +34,7 @@ python scripts/build_html.py 演示.pptx --json             # 另存中间结构
 python scripts/build_html.py 演示.pptx --interval 3 --slide-delay 2
 python scripts/build_html.py 演示.pptx --dump-steps       # 打印每页步骤编号
 python scripts/build_html.py 演示.pptx --autoplay-config ap.json  # 按页定制
+python scripts/build_html.py 演示.pptx --focus-pages 4    # 该页卡片改为轮流聚焦
 python scripts/build_html.py 演示.pptx --no-autoplay      # 关闭自动播放
 ```
 
@@ -82,6 +83,7 @@ python scripts/build_html.py 演示.pptx --no-autoplay      # 关闭自动播放
 - 静态查看不受影响，不点播放时元素照常显示
 - 按页定制：`--dump-steps` 拿到步骤编号 → 写 JSON →
   `--autoplay-config ap.json`，可分别指定 `order` 与 `durations`
+- **轮流聚焦**：`--focus-pages 4` 让该页卡片全部在场、依次高亮当前项
 
 ```json
 {"slides": {"4": {"order": [0,2,1,3], "durations": [2,1.5,3,2]}}}
@@ -134,7 +136,7 @@ python scripts/build_html.py 演示.pptx --no-autoplay      # 关闭自动播放
 ## 自测
 
 ```bash
-python scripts/self_test.py     # 54 项断言，不依赖外部 pptx
+python scripts/self_test.py     # 57 项断言，不依赖外部 pptx
 ```
 
 规范遵循 agentskills.io（`skills-ref validate`）。

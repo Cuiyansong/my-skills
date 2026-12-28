@@ -274,7 +274,7 @@
     });
   }
 
-  /** 播放某一页：按配置顺序逐个显示，播完自动翻页 */
+  /** 播放某一页：按配置顺序逐个显示；focus 模式下改为轮流聚焦 */
   function playSlide(n) {
     var token = ++apToken;
     var slide = slides[n];
@@ -284,7 +284,7 @@
     slide.classList.add('steps-mode');
     steps.forEach(function (el) {
       el.setAttribute('data-step', '');
-      el.classList.remove('shown', 'step-current');
+      el.classList.remove('shown', 'step-current', 'active');
     });
 
     var cfg = (AP && AP.slides && AP.slides[String(n + 1)]) || {};
@@ -297,24 +297,81 @@
     var dflt = (AP && AP.defaultDuration) || 2;
     var slideDelay = (AP && AP.slideDelay != null) ? AP.slideDelay : 1.5;
 
-    (function next(k) {
+    // focus: true → 自动取本页所有卡片；也可用数组显式指定步骤序号
+    var focus = null;
+    if (cfg.focus === true) {
+      focus = [];
+      steps.forEach(function (el, i) {
+        if (el.matches('.item, .metric')) focus.push(i);
+      });
+    } else if (Array.isArray(cfg.focus)) {
+      focus = cfg.focus.slice();
+    }
+
+    function wait(d) {
+      return apWait(((d == null ? dflt : d)) * 1000, token);
+    }
+
+    function finish() {
+      wait(slideDelay).then(function (ok) {
+        if (!ok) return;
+        if (n + 1 < slides.length) show(n + 1, 1);
+        else stopAutoplay();
+      });
+    }
+
+    // 逐个出现：seq 是要出现的步骤序号；durFn(k) 给出第 k 步的时长
+    function runPlain(seq, k, durFn, done) {
       if (token !== apToken) return;
-      if (k >= order.length) {
-        apWait(slideDelay * 1000, token).then(function (ok) {
-          if (!ok) return;
-          if (n + 1 < slides.length) show(n + 1, 1);
-          else stopAutoplay();
-        });
+      if (k >= seq.length) { done(); return; }
+      var el = steps[seq[k]];
+      steps.forEach(function (e) { e.classList.remove('step-current'); });
+      if (el) {
+        el.classList.add('shown');
+        // 只有卡片类元素才有"当前步"描边；页头/表格/图片只淡入，避免大框突兀
+        if (el.matches('.item, .metric, .step, .toc-entry')) {
+          el.classList.add('step-current');
+        }
+      }
+      wait(durFn(k)).then(function (ok) {
+        if (ok) runPlain(seq, k + 1, durFn, done);
+      });
+    }
+
+    // 轮流聚焦：卡片一开始就全部在场，再依次高亮当前项
+    function runFocus(seq, k) {
+      if (token !== apToken) return;
+      if (k >= seq.length) {
+        steps.forEach(function (e) { e.classList.remove('active'); });
+        slide.classList.remove('spotlight');
+        finish();
         return;
       }
-      var el = steps[order[k]];
-      steps.forEach(function (e) { e.classList.remove('step-current'); });
-      if (el) el.classList.add('shown', 'step-current');
-      var d = (durations[k] != null) ? durations[k] : dflt;
-      apWait((d || 2) * 1000, token).then(function (ok) {
-        if (ok) next(k + 1);
+      steps.forEach(function (e) { e.classList.remove('step-current', 'active'); });
+      var el = steps[seq[k]];
+      if (el) {
+        el.classList.add('step-current', 'active');
+        slide.classList.add('spotlight');
+      }
+      wait(durations[k] != null ? durations[k] : dflt).then(function (ok) {
+        if (ok) runFocus(seq, k + 1);
       });
-    })(0);
+    }
+
+    if (focus && focus.length) {
+      var focusSet = {};
+      focus.forEach(function (i) { focusSet[i] = true; });
+      var regular = order.filter(function (i) { return !focusSet[i]; });
+      runPlain(regular, 0, function () { return dflt; }, function () {
+        // 卡片一次性全部到场，然后进入轮流聚焦
+        focus.forEach(function (i) { if (steps[i]) steps[i].classList.add('shown'); });
+        runFocus(focus, 0);
+      });
+    } else {
+      runPlain(order, 0, function (k) {
+        return durations[k] != null ? durations[k] : dflt;
+      }, finish);
+    }
   }
 
   function startAutoplay() {
