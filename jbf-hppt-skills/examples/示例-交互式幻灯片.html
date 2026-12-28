@@ -1,0 +1,783 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Pi Agent 介绍</title>
+<script>try{var t=localStorage.getItem('jbf-hppt-theme');if(t)document.documentElement.dataset.theme=t;}catch(e){}</script>
+<style>
+/* ==========================================================================
+   JBF HPPT 设计系统
+   - 双重主题：dark（默认）/ light，由 html[data-theme] 切换
+   - 组件类名沿用 samples 样例（card / item / step / metric / tags / note …）
+   - 幻灯片容器：.deck > .slide，逐页切换
+   ========================================================================== */
+
+:root {
+  /* --- dark 主题（默认，取自样例配色） --- */
+  --bg: #05080f;
+  --cyan: #22d3ee;
+  --violet: #a78bfa;
+  --mint: #34d399;
+  --amber: #fbbf24;
+  --rose: #fb7185;
+  --ink: #e6edf7;
+  --muted: #9aa8bd;
+  --line: rgba(148, 163, 184, .16);
+  --card: rgba(15, 25, 48, .72);
+  --card-solid: #0f1930;
+  --glow-1: rgba(59, 130, 246, .18);
+  --glow-2: rgba(167, 139, 250, .16);
+  --shadow: 0 18px 50px rgba(0, 0, 0, .45);
+  --hl-bg: rgba(34, 211, 238, .10);
+  --hl-line: rgba(34, 211, 238, .38);
+  --scrim: rgba(3, 6, 12, .82);
+}
+
+html[data-theme="light"] {
+  --bg: #f5f8fd;
+  --cyan: #0e7490;
+  --violet: #6d28d9;
+  --mint: #047857;
+  --amber: #b45309;
+  --rose: #be123c;
+  --ink: #0f172a;
+  --muted: #526078;
+  --line: rgba(15, 23, 42, .12);
+  --card: rgba(255, 255, 255, .88);
+  --card-solid: #ffffff;
+  --glow-1: rgba(14, 116, 144, .10);
+  --glow-2: rgba(109, 40, 217, .09);
+  --shadow: 0 18px 50px rgba(15, 23, 42, .12);
+  --hl-bg: rgba(14, 116, 144, .08);
+  --hl-line: rgba(14, 116, 144, .35);
+  --scrim: rgba(226, 232, 240, .90);
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  padding: 0;
+  height: 100%;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+  -webkit-font-smoothing: antialiased;
+  transition: background .3s ease, color .3s ease;
+}
+
+.deck { position: relative; height: 100dvh; overflow: hidden; }
+
+/* 背景光晕：随主题变化 */
+.bg {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(760px 540px at 10% 0, var(--glow-1), transparent 62%),
+    radial-gradient(760px 540px at 92% 92%, var(--glow-2), transparent 62%);
+}
+
+/* ---------------------------------------------------------------- 幻灯片 */
+.slide {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  gap: clamp(10px, 1.6vh, 20px);
+  padding: clamp(22px, 4.4vh, 54px) clamp(18px, 4.6vw, 68px) clamp(64px, 8vh, 92px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  opacity: 0;
+  visibility: hidden;
+  transform: translate3d(0, 14px, 0);
+  transition: opacity .34s ease, transform .34s ease, visibility .34s;
+  -webkit-overflow-scrolling: touch;
+}
+
+.slide.on { opacity: 1; visibility: visible; transform: none; }
+/* 后退时从上方进入 */
+.slide.from-top { transform: translate3d(0, -14px, 0); }
+
+.slide > * { max-width: 1180px; width: 100%; margin-inline: auto; }
+
+/* 安全垂直居中：内容少时居中，内容多时 auto 退化为 0 而不会裁掉顶部 */
+.slide > *:first-child { margin-top: auto; }
+.slide > *:last-child { margin-bottom: auto; }
+
+/* ------------------------------------------------------------ 排版与文字 */
+.kicker {
+  display: inline-block;
+  color: var(--cyan);
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: .22em;
+  text-transform: uppercase;
+  margin-bottom: 12px;
+}
+
+h1 {
+  font-size: clamp(28px, 4.6vw, 54px);
+  line-height: 1.16;
+  margin: 0 0 16px;
+  font-weight: 800;
+}
+
+h1 span {
+  background: linear-gradient(120deg, var(--ink), var(--cyan) 45%, var(--violet));
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+h2 {
+  font-size: clamp(22px, 2.6vw, 34px);
+  line-height: 1.28;
+  margin: 0 0 14px;
+  font-weight: 800;
+}
+
+h3 { font-size: clamp(16px, 1.5vw, 19px); line-height: 1.45; margin: 0 0 10px; font-weight: 700; }
+
+p { margin: 0 0 12px; color: var(--muted); font-size: clamp(14px, 1.15vw, 16px); line-height: 1.72; }
+
+.hl { color: var(--cyan); font-weight: 700; }
+.hl2 { color: var(--violet); font-weight: 700; }
+
+.lead { font-size: clamp(15px, 1.3vw, 18px); color: var(--ink); opacity: .92; line-height: 1.72; }
+
+.badge {
+  display: inline-block;
+  font-size: 12px;
+  color: var(--cyan);
+  border: 1px solid var(--hl-line);
+  background: var(--hl-bg);
+  border-radius: 999px;
+  padding: 6px 13px;
+  margin-bottom: 14px;
+}
+
+/* -------------------------------------------------------------- 组件 */
+.card {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: clamp(16px, 2vw, 22px);
+  backdrop-filter: blur(10px);
+  box-shadow: var(--shadow);
+}
+
+.card h2:first-child, .card h3:first-child { margin-top: 0; }
+.card p:last-child { margin-bottom: 0; }
+
+.grid { display: grid; grid-template-columns: 1fr; gap: 14px; }
+@media (min-width: 720px) {
+  .grid.g2 { grid-template-columns: repeat(2, 1fr); }
+  .grid.g3 { grid-template-columns: repeat(3, 1fr); }
+  .grid.g4 { grid-template-columns: repeat(4, 1fr); }
+}
+
+.item {
+  padding: 15px 16px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--card);
+  transition: border-color .2s, opacity .2s, transform .2s, box-shadow .2s;
+}
+.item b { display: block; color: var(--ink); font-size: clamp(15px, 1.3vw, 17px); margin-bottom: 6px; }
+.item p { margin: 0; font-size: clamp(13px, 1.05vw, 15px); line-height: 1.66; }
+
+/* 可点击聚焦：.active + .slide.spotlight */
+.item, .metric, .card.clickable { cursor: pointer; }
+.item:hover, .metric:hover { border-color: var(--hl-line); }
+.item.active, .metric.active {
+  border-color: var(--cyan);
+  box-shadow: 0 0 0 1px var(--cyan), 0 0 26px -6px var(--cyan);
+  transform: translateY(-2px);
+}
+.slide.spotlight .item:not(.active),
+.slide.spotlight .metric:not(.active) { opacity: .34; }
+
+.metric {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 18px 16px;
+  text-align: center;
+  transition: border-color .2s, opacity .2s, transform .2s, box-shadow .2s;
+}
+.metric b { display: block; color: var(--cyan); font-size: clamp(20px, 2.2vw, 28px); line-height: 1.2; margin-bottom: 8px; }
+.metric p { margin: 0; font-size: clamp(12px, 1vw, 14px); }
+
+.tags { display: flex; flex-wrap: wrap; gap: 8px; }
+.tags span {
+  border: 1px solid var(--line);
+  color: var(--muted);
+  border-radius: 999px;
+  padding: 5px 12px;
+  font-size: clamp(12px, 1vw, 13px);
+}
+
+/* 步骤时间线 */
+.steps { display: flex; flex-direction: column; }
+.step {
+  position: relative;
+  padding: 0 0 16px 32px;
+  border-left: 2px solid var(--hl-line);
+}
+.step:last-child { border-left: 0; padding-bottom: 0; }
+.step::before {
+  content: "";
+  position: absolute; left: -7px; top: 2px;
+  width: 12px; height: 12px; border-radius: 50%;
+  background: var(--cyan);
+  box-shadow: 0 0 0 4px var(--hl-bg);
+}
+.step b { display: block; font-size: clamp(15px, 1.3vw, 17px); margin-bottom: 4px; }
+.step p { margin: 0; font-size: clamp(13px, 1.05vw, 15px); }
+
+.note {
+  background: var(--hl-bg);
+  border: 1px solid var(--hl-line);
+  border-radius: 14px;
+  padding: 16px 18px;
+  color: var(--ink);
+}
+.note p { color: var(--ink); opacity: .86; }
+.note p:last-child { margin-bottom: 0; }
+
+.divider { height: 1px; background: var(--line); }
+
+/* 表格 */
+.table-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 14px; }
+table { border-collapse: collapse; width: 100%; font-size: clamp(13px, 1.05vw, 15px); }
+th, td { padding: 11px 14px; text-align: left; border-bottom: 1px solid var(--line); }
+th { color: var(--cyan); font-weight: 700; background: var(--hl-bg); white-space: nowrap; }
+tr:last-child td { border-bottom: 0; }
+tbody tr { cursor: pointer; transition: background .18s; }
+tbody tr:hover { background: var(--hl-bg); }
+tbody tr.active { background: var(--hl-bg); box-shadow: inset 3px 0 0 var(--cyan); }
+td { color: var(--muted); }
+td:first-child { color: var(--ink); font-weight: 600; }
+
+/* 图片 */
+figure { margin: 0; }
+figure img {
+  max-width: 100%;
+  max-height: 46vh;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  cursor: zoom-in;
+  display: block;
+}
+figcaption { color: var(--muted); font-size: 12px; margin-top: 6px; }
+
+/* 封面 / 章节页 */
+.slide[data-type="cover"] { justify-content: center; }
+.slide[data-type="section"] { justify-content: center; }
+
+.section-num {
+  font-size: clamp(52px, 9vw, 120px);
+  font-weight: 800;
+  line-height: 1;
+  color: var(--cyan);
+  opacity: .85;
+  letter-spacing: -.02em;
+}
+.section-title { font-size: clamp(24px, 3.2vw, 40px); font-weight: 800; margin: 6px 0 14px; }
+
+/* ------------------------------------------------------------- 导航 UI */
+.progress {
+  position: fixed; left: 0; top: 0; height: 3px; z-index: 30;
+  background: linear-gradient(90deg, var(--cyan), var(--violet));
+  transition: width .26s ease;
+}
+
+.nav {
+  position: fixed; left: 50%; bottom: clamp(14px, 2.4vh, 26px);
+  transform: translateX(-50%);
+  display: flex; align-items: center; gap: 10px;
+  z-index: 30;
+  padding: 7px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--card);
+  backdrop-filter: blur(10px);
+}
+
+.nav button {
+  border: 0; background: transparent; color: var(--muted);
+  font: inherit; font-size: 13px; cursor: pointer;
+  padding: 6px 10px; border-radius: 999px;
+  transition: background .18s, color .18s;
+}
+.nav button:hover:not(:disabled) { background: var(--hl-bg); color: var(--cyan); }
+.nav button:disabled { opacity: .34; cursor: default; }
+
+.dots { display: flex; gap: 6px; align-items: center; }
+.dots i {
+  width: 7px; height: 7px; border-radius: 50%;
+  background: var(--line); cursor: pointer;
+  transition: background .2s, transform .2s, width .2s;
+}
+.dots i:hover { background: var(--muted); }
+.dots i.on { background: var(--cyan); transform: scale(1.25); }
+.dots i.done { background: var(--hl-line); }
+
+.counter {
+  position: fixed; right: clamp(14px, 2.4vw, 26px); bottom: clamp(16px, 2.6vh, 28px);
+  z-index: 30;
+  font-family: ui-monospace, Menlo, monospace;
+  font-size: 12px; color: var(--muted);
+  background: var(--card); border: 1px solid var(--line);
+  border-radius: 999px; padding: 6px 11px; backdrop-filter: blur(10px);
+  user-select: none;
+}
+
+.theme-btn {
+  position: fixed; right: clamp(14px, 2.4vw, 26px); top: clamp(14px, 2.4vh, 26px);
+  z-index: 30;
+  width: 38px; height: 38px; border-radius: 50%;
+  border: 1px solid var(--line); background: var(--card);
+  color: var(--ink); font-size: 16px; cursor: pointer;
+  display: grid; place-items: center; backdrop-filter: blur(10px);
+  transition: border-color .2s, transform .2s;
+}
+.theme-btn:hover { border-color: var(--cyan); transform: rotate(18deg); }
+
+/* 目录面板 */
+.outline-btn {
+  position: fixed; left: clamp(14px, 2.4vw, 26px); bottom: clamp(16px, 2.6vh, 28px);
+  z-index: 30;
+  border: 1px solid var(--line); background: var(--card);
+  color: var(--muted); font-size: 12px; cursor: pointer;
+  border-radius: 999px; padding: 6px 12px; backdrop-filter: blur(10px);
+}
+.outline-btn:hover { color: var(--cyan); border-color: var(--cyan); }
+
+.outline {
+  position: fixed; inset: 0; z-index: 40;
+  background: var(--scrim); backdrop-filter: blur(6px);
+  display: none; align-content: center;
+  padding: clamp(20px, 5vh, 60px);
+  overflow-y: auto;
+}
+.outline.open { display: grid; }
+.outline-inner { max-width: 760px; width: 100%; margin-inline: auto; }
+.outline h3 { color: var(--ink); margin-bottom: 14px; }
+.outline ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.outline li {
+  display: flex; gap: 12px; align-items: baseline;
+  padding: 10px 14px; border-radius: 10px;
+  border: 1px solid transparent; cursor: pointer;
+  color: var(--muted); font-size: 14px;
+}
+.outline li:hover { background: var(--card); border-color: var(--line); color: var(--ink); }
+.outline li.on { border-color: var(--cyan); color: var(--cyan); }
+.outline li b { font-family: ui-monospace, Menlo, monospace; font-size: 12px; opacity: .7; }
+
+/* 图片灯箱 */
+.lightbox {
+  position: fixed; inset: 0; z-index: 50;
+  background: var(--scrim); backdrop-filter: blur(8px);
+  display: none; place-items: center; padding: 4vh 4vw; cursor: zoom-out;
+}
+.lightbox.open { display: grid; }
+.lightbox img { max-width: 100%; max-height: 92vh; border-radius: 12px; box-shadow: var(--shadow); }
+
+/* 折叠：超长列表 */
+.fold-more {
+  border: 1px dashed var(--line); background: transparent; color: var(--cyan);
+  border-radius: 12px; padding: 10px; width: 100%;
+  font: inherit; font-size: 13px; cursor: pointer; margin-top: 4px;
+}
+.fold-more:hover { background: var(--hl-bg); }
+
+/* 提示条 */
+.hint {
+  position: fixed; left: 50%; bottom: clamp(58px, 8vh, 78px);
+  transform: translateX(-50%);
+  z-index: 29;
+  font-size: 12px; color: var(--muted);
+  background: var(--card); border: 1px solid var(--line);
+  border-radius: 999px; padding: 6px 14px; backdrop-filter: blur(10px);
+  white-space: nowrap;
+  opacity: 0; transition: opacity .4s;
+  pointer-events: none;
+}
+.hint.show { opacity: 1; }
+
+.kbd {
+  display: inline-block; padding: 1px 6px; border-radius: 5px;
+  border: 1px solid var(--line); font-family: ui-monospace, Menlo, monospace;
+  font-size: 11px; color: var(--muted);
+}
+
+/* 打印：一页一张，铺满 A4 横向 */
+@media print {
+  @page { size: A4 landscape; margin: 0; }
+  html, body { height: auto; background: #fff; }
+  .deck { height: auto; overflow: visible; }
+  .bg, .nav, .counter, .theme-btn, .outline-btn, .outline,
+  .lightbox, .progress, .hint { display: none !important; }
+  .slide {
+    position: relative; inset: auto;
+    opacity: 1 !important; visibility: visible !important; transform: none !important;
+    min-height: 100vh; page-break-after: always; overflow: visible;
+    padding: 24mm 18mm;
+  }
+  .card, .item, .metric { box-shadow: none; backdrop-filter: none; }
+  .slide.spotlight .item, .slide.spotlight .metric { opacity: 1 !important; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .slide, .nav button, .item, .metric, .dots i { transition: none !important; }
+}
+
+/* 折叠列表：借助 .extra 标记被折叠的条目 */
+.foldable:not(.fold-open) .extra { display: none; }
+.foldable { display: grid; gap: 12px; }
+
+/* 可点击目录条目 */
+.toc-list { display: grid; gap: 10px; max-width: 660px; }
+.toc-entry {
+  display: flex; gap: 14px; align-items: baseline;
+  width: 100%; text-align: left;
+  padding: 14px 18px;
+  border-radius: 14px; border: 1px solid var(--line);
+  background: var(--card); color: var(--ink);
+  font: inherit; font-size: clamp(14px, 1.2vw, 16px);
+  cursor: pointer;
+  transition: border-color .2s, transform .2s, background .2s;
+}
+.toc-entry:hover { border-color: var(--cyan); transform: translateX(5px); }
+.toc-entry b {
+  color: var(--cyan);
+  font-family: ui-monospace, Menlo, monospace;
+  font-size: 13px; font-weight: 700;
+}
+.toc-entry span { font-weight: 600; }
+
+</style>
+</head>
+<body>
+<div class="bg"></div>
+<div class="progress" style="width:0"></div>
+
+<button class="theme-btn" aria-label="切换主题">☀</button>
+<button class="outline-btn" aria-label="打开目录">☰ 目录</button>
+
+<div class="deck">
+<section class="slide" data-type="cover" data-title="Pi Agent 介绍" data-index="0"><div><span class="badge">技术分享 · 2026</span><h1><span>Pi Agent 介绍</span></h1><p class="lead">极简、可扩展的终端 AI 编程智能体</p></div><div class="tags"><span>技术分享</span><span>大数据事业部</span><span>2026-11-04</span></div></section>
+<section class="slide" data-type="section" data-title="认识 Pi" data-index="1"><div><div class="section-num">01</div><div class="section-title">认识 Pi</div></div><div class="tags"><span>终端原生</span><span>极简内核</span><span>可扩展</span></div></section>
+<section class="slide" data-type="toc" data-title="目录" data-index="2"><div><h2>目录</h2></div><div class="toc-list"><button class="toc-entry" data-goto="1"><b>01</b><span>认识 Pi</span></button><button class="toc-entry" data-goto="6"><b>02</b><span>核心机制</span></button><button class="toc-entry" data-goto="10"><b>03</b><span>使用方式</span></button><button class="toc-entry" data-goto="13"><b>04</b><span>定制 Pi</span></button><button class="toc-entry" data-goto="17"><b>05</b><span>实践案例</span></button><button class="toc-entry" data-goto="20"><b>06</b><span>上手建议</span></button></div></section>
+<section class="slide" data-type="content" data-title="什么是 Pi" data-index="3"><div><div class="kicker">1.1</div><h2>什么是 Pi</h2><p class="lead">Pi 是一个运行在终端里的可扩展 AI 智能体。给它一个目标和工作目录，它就能检查文件、执行命令、编辑内容，并完成多步骤任务。</p></div><div class="grid g3"><div class="item" tabindex="0"><b>适用场景</b><p>软件开发、研究笔记、写作项目、数据整理</p></div><div class="item" tabindex="0"><b>使用方式</b><p>可直接使用，也可让它改造自身以适应你的流程</p></div><div class="item" tabindex="0"><b>应用构建</b><p>通过 TypeScript SDK 把 Pi 嵌入你自己的应用</p></div></div></section>
+<section class="slide" data-type="content" data-title="设计哲学" data-index="4"><div><div class="kicker">1.2</div><h2>设计哲学</h2><p class="lead">Pi 的核心主张是「让 Pi 适应你的工作流，而不是反过来」。</p></div><div class="grid g2"><div class="item" tabindex="0"><b>极简内核</b><p>默认能力足够强，但刻意不内置子代理、计划模式等特性</p></div><div class="item" tabindex="0"><b>可扩展优先</b><p>通过扩展、技能、提示模板、主题来定制，而非修改源码</p></div><div class="item" tabindex="0"><b>按需组装</b><p>缺的能力可以让 Pi 自己写，或安装现成的 Pi 包</p></div><div class="item" tabindex="0"><b>机制统一</b><p>交互、脚本、RPC、SDK 共用同一套 Agent 与会话机制</p></div></div></section>
+<section class="slide" data-type="content" data-title="差异化定位" data-index="5"><div><div class="kicker">1.3</div><h2>差异化定位</h2></div><div class="table-wrap"><table><thead><tr><th>维度</th><th>常见 AI 编程工具</th><th>Pi</th></tr></thead><tbody><tr><td>定位</td><td>预设固定的工作流</td><td>可组装的最小内核</td></tr><tr><td>扩展</td><td>依赖插件市场</td><td>扩展、技能、模板、包，也可让 Pi 自写</td></tr><tr><td>接口</td><td>以交互式为主</td><td>交互、Print、JSON、RPC、SDK 五种</td></tr><tr><td>会话</td><td>线性对话历史</td><td>树状分支，可回退与分叉</td></tr><tr><td>分发</td><td>中心化市场</td><td>npm 或 git 仓库均可</td></tr></tbody></table></div></section>
+<section class="slide" data-type="section" data-title="核心机制" data-index="6"><div><div class="section-num">02</div><div class="section-title">核心机制</div></div><div class="tags"><span>Agent 循环</span><span>上下文组装</span><span>会话树</span></div></section>
+<section class="slide" data-type="content" data-title="Agent 循环" data-index="7"><div><div class="kicker">2.1</div><h2>Agent 循环</h2><p class="lead">一次完整的 Agent 运行由若干「轮」组成，每轮都以一次模型请求为核心。</p></div><div class="foldable grid g3"><div class="item" tabindex="0"><b>提交消息</b><p>用户消息加入当前活动分支</p></div><div class="item" tabindex="0"><b>构建请求</b><p>系统提示 + 活动分支 + 可用工具 + 模型设置</p></div><div class="item" tabindex="0"><b>流式响应</b><p>模型返回文本与工具调用</p></div><div class="item" tabindex="0"><b>执行工具</b><p>Pi 记录响应、逐个执行工具调用、记录结果</p></div><div class="item" tabindex="0"><b>继续或结束</b><p>若工具结果或排队消息需要，则开始下一轮</p></div></div></section>
+<section class="slide" data-type="content" data-title="上下文如何组装" data-index="8"><div><div class="kicker">2.2</div><h2>上下文如何组装</h2><p class="lead">Pi 不会把所有信息一次性塞给模型，而是按需组织上下文。</p></div><div class="foldable grid g3"><div class="item" tabindex="0"><b>对话历史</b><p>由活动分支提供，转换为模型兼容的消息格式</p></div><div class="item" tabindex="0"><b>系统提示</b><p>基础指令 + 自动发现的上下文文件（如 AGENTS.md）</p></div><div class="item" tabindex="0"><b>工具定义</b><p>当前启用的工具说明随请求下发</p></div><div class="item" tabindex="0"><b>技能描述</b><p>启动时只注入名称、描述与路径</p></div><div class="item" tabindex="0"><b>按需加载</b><p>命中任务时才读取完整 SKILL.md，节省上下文</p></div></div></section>
+<section class="slide" data-type="content" data-title="会话树与分支" data-index="9"><div><div class="kicker">2.3</div><h2>会话树与分支</h2><p class="lead">会话不是一条直线，而是一棵可回溯的树。</p></div><div class="foldable grid g3"><div class="item" tabindex="0"><b>树与分支</b><p>消息与事件构成树，每条路径是一个分支</p></div><div class="item" tabindex="0"><b>活动分支</b><p>当前条目所在路径，为下一次请求提供历史</p></div><div class="item" tabindex="0"><b>继续</b><p>从较早条目继续，在同一会话文件中产生新分支</p></div><div class="item" tabindex="0"><b>分叉与克隆</b><p>复制选定历史到新会话，探索方案而不丢失原路径</p></div><div class="item" tabindex="0"><b>压缩</b><p>插入摘要条目替换旧消息，原始条目仍保留在会话树中</p></div></div></section>
+<section class="slide" data-type="section" data-title="使用方式" data-index="10"><div><div class="section-num">03</div><div class="section-title">使用方式</div></div><div class="tags"><span>交互协作</span><span>脚本自动化</span><span>应用集成</span></div></section>
+<section class="slide" data-type="content" data-title="五种接口形态" data-index="11"><div><div class="kicker">3.1</div><h2>五种接口形态</h2><p class="lead">同一套 Agent 内核，通过不同接口适配不同场景。</p></div><div class="table-wrap"><table><thead><tr><th>接口</th><th>适用场景</th></tr></thead><tbody><tr><td>交互模式</td><td>终端实时协作：加文件、跑命令、导出结果</td></tr><tr><td>Print 模式</td><td>一次性、可脚本化的任务</td></tr><tr><td>JSON 事件流</td><td>需要消费结构化事件的程序</td></tr><tr><td>RPC 模式</td><td>从外部控制一个独立的 Pi 进程</td></tr><tr><td>TypeScript SDK</td><td>在自有应用中内嵌 Pi 能力</td></tr></tbody></table></div></section>
+<section class="slide" data-type="content" data-title="常用操作" data-index="12"><div><div class="kicker">3.2</div><h2>常用操作</h2></div><div class="foldable grid g3"><div class="item" tabindex="0"><b>启动</b><p>在目标目录执行 pi，该目录即成为工作区</p></div><div class="item" tabindex="0"><b>登录</b><p>/login 连接订阅或 API Key，也可配置本地模型</p></div><div class="item" tabindex="0"><b>强制加载技能</b><p>/skill:名称 参数，绕过自动路由</p></div><div class="item" tabindex="0"><b>切换模型</b><p>会话内随时更换模型，不影响已有历史</p></div><div class="item" tabindex="0"><b>重载资源</b><p>修改技能或扩展后用 /reload 生效，无需重启会话</p></div></div></section>
+<section class="slide" data-type="section" data-title="定制 Pi" data-index="13"><div><div class="section-num">04</div><div class="section-title">定制 Pi</div></div><div class="tags"><span>按需选择</span><span>技能为主</span><span>生态复用</span></div></section>
+<section class="slide" data-type="content" data-title="定制机制：从小到大" data-index="14"><div><div class="kicker">4.1</div><h2>定制机制：从小到大</h2><p class="lead">原则是选择能满足需求的最小机制，避免过度工程。</p></div><div class="table-wrap"><table><thead><tr><th>需求</th><th>用什么</th></tr></thead><tbody><tr><td>给某个目录持久指令</td><td>AGENTS.md</td></tr><tr><td>复用一段常用提示词</td><td>Prompt template</td></tr><tr><td>任务专用指令 + 支撑文件</td><td>Skill</td></tr><tr><td>可执行工具、命令、事件处理</td><td>Extension</td></tr><tr><td>自定义终端组件界面</td><td>Terminal UI</td></tr><tr><td>接入不支持的模型服务</td><td>Custom provider</td></tr><tr><td>打包分发多种资源</td><td>Pi package</td></tr></tbody></table></div></section>
+<section class="slide" data-type="content" data-title="Skills 机制" data-index="15"><div><div class="kicker">4.2</div><h2>Skills 机制</h2><p class="lead">技能是「给 Agent 补充专业知识」的轻量方式，也是本次实践的重点。</p></div><div class="foldable grid g3"><div class="item" tabindex="0"><b>形态</b><p>一个目录 + SKILL.md，可附 scripts、references、assets</p></div><div class="item" tabindex="0"><b>规范</b><p>遵循 Agent Skills 开放格式，跨客户端可移植</p></div><div class="item" tabindex="0"><b>路由</b><p>description 决定何时被考虑加载，需写清做什么、何时用</p></div><div class="item" tabindex="0"><b>加载</b><p>启动只注入名称与描述，任务命中时才读完整指令</p></div><div class="item" tabindex="0"><b>位置</b><p>~/.pi/agent/skills、~/.agents/skills 或项目内 .agents/skills</p></div></div></section>
+<section class="slide" data-type="content" data-title="扩展生态" data-index="16"><div><div class="kicker">4.3</div><h2>扩展生态</h2><p class="lead">Pi 的能力可通过 Pi 包扩展，以下是几个常见方向。</p></div><div class="foldable grid g3"><div class="item" tabindex="0"><b>多代理协作</b><p>pi-subagents 提供子代理、并行评审与工作流编排</p></div><div class="item" tabindex="0"><b>跨会话协同</b><p>pi-intercom 在多个 Pi 会话之间传递消息与任务</p></div><div class="item" tabindex="0"><b>联网研究</b><p>pi-web-access 提供搜索、抓取与内容留存</p></div><div class="item" tabindex="0"><b>浏览器操作</b><p>betterwright 驱动受策略保护的持久浏览器</p></div><div class="item" tabindex="0"><b>文档产出</b><p>pi-powerpoint 生成演示文稿，MCP 适配器接入外部工具</p></div></div></section>
+<section class="slide" data-type="section" data-title="实践案例" data-index="17"><div><div class="section-num">05</div><div class="section-title">实践案例</div></div><div class="tags"><span>技能工程化</span><span>质量保障</span></div></section>
+<section class="slide" data-type="content" data-title="案例：京北方 PPT 技能" data-index="18"><div><div class="kicker">5.1</div><h2>案例：京北方 PPT 技能</h2><p class="lead">把内部视觉规范沉淀为技能，让任何人都能一句话产出合规 PPT。</p></div><div class="foldable grid g3"><div class="item" tabindex="0"><b>目标</b><p>Markdown 大纲 → 符合京北方规范的 .pptx</p></div><div class="item" tabindex="0"><b>结构</b><p>SKILL.md + 模板资源 + 样式规范 + 生成脚本 + 示例</p></div><div class="item" tabindex="0"><b>关键设计</b><p>提取模板样式参数后按页面类型重建，而非克隆样板页</p></div><div class="item" tabindex="0"><b>收益</b><p>模板换版只需替换资源文件，生成逻辑无需改动</p></div><div class="item" tabindex="0"><b>校验</b><p>内置规范校验，保证技能自身符合 Agent Skills 规范</p></div></div></section>
+<section class="slide" data-type="content" data-title="两层质量保障" data-index="19"><div><div class="kicker">5.2</div><h2>两层质量保障</h2><p class="lead">生成式产出的风险是「看起来对，其实错了」。这个案例用两层校验兜底。</p></div><div class="table-wrap"><table><thead><tr><th>层次</th><th>检查内容</th><th>特点</th></tr></thead><tbody><tr><td>结构层</td><td>页数、空页、占位符残留、内容丢失</td><td>快，每次必跑</td></tr><tr><td>视觉层</td><td>渲染成图，检测文字越界、压页脚</td><td>慢，交付前跑</td></tr><tr><td>人工层</td><td>用缩略图网格通检排版</td><td>最终确认</td></tr></tbody></table></div><section class="note"><p>把「静默失败」变成「可见报错」，是可复用工程经验。</p></section></section>
+<section class="slide" data-type="section" data-title="上手建议" data-index="20"><div><div class="section-num">06</div><div class="section-title">上手建议</div></div><div class="tags"><span>安装配置</span><span>渐进路径</span><span>安全边界</span></div></section>
+<section class="slide" data-type="content" data-title="安装与首次配置" data-index="21"><div><div class="kicker">6.1</div><h2>安装与首次配置</h2></div><div class="foldable grid g3"><div class="item" tabindex="0"><b>安装</b><p>curl -fsSL https://pi.dev/install.sh | sh，Windows 有 PowerShell 脚本</p></div><div class="item" tabindex="0"><b>依赖</b><p>需要 Node.js 22.19 或更高版本，安装器可代为安装</p></div><div class="item" tabindex="0"><b>备选</b><p>npm install -g @earendil-works/pi-coding-agent</p></div><div class="item" tabindex="0"><b>连接模型</b><p>进入 Pi 后执行 /login，或配置 API Key 与本地模型</p></div><div class="item" tabindex="0"><b>开始工作</b><p>cd 到项目目录后执行 pi</p></div></div></section>
+<section class="slide" data-type="content" data-title="推荐的上手路径" data-index="22"><div><div class="kicker">6.2</div><h2>推荐的上手路径</h2><p class="lead">不要一上来就写扩展，按下面的顺序逐步加深。</p></div><div class="grid g2"><div class="item" tabindex="0"><b>第一步</b><p>用 AGENTS.md 写清项目约定，稳定日常协作</p></div><div class="item" tabindex="0"><b>第二步</b><p>把重复出现的流程做成 Skill，沉淀团队经验</p></div><div class="item" tabindex="0"><b>第三步</b><p>需要新能力时先找现成 Pi 包，再考虑自写扩展</p></div><div class="item" tabindex="0"><b>第四步</b><p>资源成熟后打包成 Pi 包，在团队内用 npm 或 git 分发</p></div></div></section>
+<section class="slide" data-type="content" data-title="安全与边界" data-index="23"><div><div class="kicker">6.3</div><h2>安全与边界</h2><p class="lead">Pi 的强大之处也是风险所在，需要明确边界。</p></div><div class="foldable grid g3"><div class="item" tabindex="0"><b>权限模型</b><p>工具与扩展以 Pi 进程的系统权限运行</p></div><div class="item" tabindex="0"><b>项目信任</b><p>只决定加载哪些项目资源，并不构成沙箱隔离</p></div><div class="item" tabindex="0"><b>扩展风险</b><p>扩展在 Pi 进程内执行，等同于本地代码</p></div><div class="item" tabindex="0"><b>使用建议</b><p>不可信的文件、仓库、技能、扩展先审阅再使用</p></div><div class="item" tabindex="0"><b>无人值守</b><p>自动化前先小范围验证行为是否符合预期</p></div></div></section>
+<section class="slide" data-type="thanks" data-title="THANKS" data-index="24"><div style="text-align:center"><h1><span>THANKS</span></h1><p class="lead" style="margin-top:8px">感谢观看</p></div></section>
+</div>
+
+<div class="nav">
+  <button data-nav="prev" aria-label="上一页">‹</button>
+  <div class="dots"></div>
+  <button data-nav="next" aria-label="下一页">›</button>
+</div>
+
+<div class="counter">1 / 25</div>
+
+<div class="outline">
+  <div class="outline-inner">
+    <h3>目录</h3>
+    <ol></ol>
+  </div>
+</div>
+
+<div class="lightbox"><img alt=""></div>
+
+<div class="hint">←/→ 翻页 · T 主题 · O 目录 · F 全屏</div>
+
+<script>
+/* ==========================================================================
+   JBF HPPT 运行时
+   能力：翻页 / 主题切换 / 卡片聚焦 / 表格行高亮 / 图片灯箱 / 折叠 /
+        目录跳转 / 全屏 / 触摸滑动 / 进度与页码
+   ========================================================================== */
+(function () {
+  'use strict';
+
+  var deck = document.querySelector('.deck');
+  if (!deck) return;
+
+  var slides = Array.prototype.slice.call(deck.querySelectorAll('.slide'));
+  if (!slides.length) return;
+
+  var root = document.documentElement;
+  var idx = 0;
+
+  /* ---------------------------------------------------- 元素引用（可能缺省） */
+  var progress = document.querySelector('.progress');
+  var counter = document.querySelector('.counter');
+  var dotsBox = document.querySelector('.dots');
+  var prevBtn = document.querySelector('[data-nav="prev"]');
+  var nextBtn = document.querySelector('[data-nav="next"]');
+  var themeBtn = document.querySelector('.theme-btn');
+  var outlineBtn = document.querySelector('.outline-btn');
+  var outline = document.querySelector('.outline');
+  var outlineList = outline ? outline.querySelector('ol') : null;
+  var lightbox = document.querySelector('.lightbox');
+  var lightboxImg = lightbox ? lightbox.querySelector('img') : null;
+  var hint = document.querySelector('.hint');
+
+  /* ------------------------------------------------------------ 翻页 */
+  function clamp(n) { return Math.max(0, Math.min(slides.length - 1, n)); }
+
+  function show(n, dir) {
+    n = clamp(n);
+    if (n === idx && slides[idx].classList.contains('on')) { updateChrome(); return; }
+    var forward = dir === undefined ? n > idx : dir > 0;
+
+    slides.forEach(function (s, i) {
+      s.classList.toggle('on', i === n);
+      s.classList.toggle('from-top', i === n && !forward);
+      // 离开的页回到初始态，避免下次进入时残留位移动画
+      if (i !== n) s.classList.remove('spotlight');
+      s.scrollTop = 0;
+    });
+
+    // 清理上一页的聚焦态
+    slides.forEach(function (s) {
+      s.querySelectorAll('.active').forEach(function (el) { el.classList.remove('active'); });
+    });
+
+    idx = n;
+    updateChrome();
+    if (history.replaceState) history.replaceState(null, '', '#' + (idx + 1));
+  }
+
+  function updateChrome() {
+    if (progress) progress.style.width = ((idx + 1) / slides.length * 100) + '%';
+    if (counter) counter.textContent = (idx + 1) + ' / ' + slides.length;
+    if (dotsBox) {
+      Array.prototype.forEach.call(dotsBox.children, function (d, i) {
+        d.classList.toggle('on', i === idx);
+        d.classList.toggle('done', i < idx);
+      });
+    }
+    if (prevBtn) prevBtn.disabled = idx === 0;
+    if (nextBtn) nextBtn.disabled = idx === slides.length - 1;
+    if (outlineList) {
+      Array.prototype.forEach.call(outlineList.children, function (li, i) {
+        li.classList.toggle('on', i === idx);
+      });
+    }
+  }
+
+  /* ------------------------------------------------------ 导航 UI 生成 */
+  if (dotsBox) {
+    slides.forEach(function (s, i) {
+      var d = document.createElement('i');
+      d.setAttribute('role', 'button');
+      d.setAttribute('aria-label', '第 ' + (i + 1) + ' 页');
+      d.addEventListener('click', function (e) { e.stopPropagation(); show(i); });
+      dotsBox.appendChild(d);
+    });
+  }
+
+  if (outlineList) {
+    slides.forEach(function (s, i) {
+      var li = document.createElement('li');
+      var t = s.getAttribute('data-title') || ('第 ' + (i + 1) + ' 页');
+      li.innerHTML = '<b>' + String(i + 1).padStart(2, '0') + '</b><span></span>';
+      li.querySelector('span').textContent = t;
+      li.addEventListener('click', function () { show(i); closeOutline(); });
+      outlineList.appendChild(li);
+    });
+  }
+
+  if (prevBtn) prevBtn.addEventListener('click', function () { show(idx - 1); });
+  if (nextBtn) nextBtn.addEventListener('click', function () { show(idx + 1); });
+
+  /* ------------------------------------------------------------ 主题 */
+  var THEME_KEY = 'jbf-hppt-theme';
+
+  function setTheme(t) {
+    root.dataset.theme = t;
+    if (themeBtn) themeBtn.textContent = t === 'dark' ? '☀' : '☾';
+    if (themeBtn) themeBtn.setAttribute('aria-label', t === 'dark' ? '切换到明亮主题' : '切换到黑暗主题');
+    try { localStorage.setItem(THEME_KEY, t); } catch (e) {}
+  }
+
+  function toggleTheme() {
+    setTheme(root.dataset.theme === 'dark' ? 'light' : 'dark');
+  }
+
+  if (themeBtn) {
+    setTheme(root.dataset.theme || 'dark');
+    themeBtn.addEventListener('click', function (e) { e.stopPropagation(); toggleTheme(); });
+  }
+
+  /* --------------------------------------------------- 目录面板 */
+  function openOutline() {
+    if (!outline) return;
+    outline.classList.add('open');
+  }
+  function closeOutline() {
+    if (outline) outline.classList.remove('open');
+  }
+  if (outlineBtn) outlineBtn.addEventListener('click', function (e) {
+    e.stopPropagation();
+    outline && outline.classList.contains('open') ? closeOutline() : openOutline();
+  });
+  if (outline) outline.addEventListener('click', function (e) {
+    if (e.target === outline) closeOutline();
+  });
+
+  /* ------------------------------------------------------------ 灯箱 */
+  function openLightbox(src) {
+    if (!lightbox) return;
+    lightboxImg.src = src;
+    lightbox.classList.add('open');
+  }
+  function closeLightbox() {
+    if (!lightbox) return;
+    lightbox.classList.remove('open');
+    lightboxImg.removeAttribute('src');
+  }
+  if (lightbox) lightbox.addEventListener('click', closeLightbox);
+
+  /* ------------------------------------------- 点击交互（事件委托） */
+  deck.addEventListener('click', function (e) {
+    var t = e.target;
+
+    // 图片 → 灯箱
+    if (t.tagName === 'IMG' && t.closest('figure')) {
+      openLightbox(t.src);
+      return;
+    }
+
+    // 可聚焦卡片（条目 / 指标）
+    var focusable = t.closest('.item, .metric');
+    if (focusable) {
+      var slide = focusable.closest('.slide');
+      var was = focusable.classList.contains('active');
+      slide.querySelectorAll('.active').forEach(function (el) { el.classList.remove('active'); });
+      slide.classList.remove('spotlight');
+      if (!was) {
+        focusable.classList.add('active');
+        slide.classList.add('spotlight');
+      }
+      return;
+    }
+
+    // 目录条目跳转
+    var tocEntry = t.closest('.toc-entry');
+    if (tocEntry) {
+      var goto = tocEntry.getAttribute('data-goto');
+      if (goto !== null) show(parseInt(goto, 10));
+      return;
+    }
+
+    // 表格行高亮
+    var row = t.closest('tbody tr');
+    if (row) {
+      var tb = row.closest('tbody');
+      var on = row.classList.contains('active');
+      tb.querySelectorAll('tr').forEach(function (r) { r.classList.remove('active'); });
+      if (!on) row.classList.add('active');
+      return;
+    }
+
+    // 折叠展开
+    var fold = t.closest('.fold-more');
+    if (fold) {
+      var target = fold.parentElement;
+      var opened = target.classList.toggle('fold-open');
+      fold.textContent = opened ? '收起 ▲' : fold.getAttribute('data-label') || '展开更多 ▼';
+      return;
+    }
+
+    // 其余交互控件不触发翻页
+    if (t.closest('button, a, .nav, .outline, .lightbox, .theme-btn, .outline-btn')) return;
+
+    // 空白区翻页：左 32% 上一页，其余下一页
+    if (e.clientX < window.innerWidth * 0.32) show(idx - 1, -1);
+    else show(idx + 1, 1);
+  });
+
+  /* ------------------------------------------------------------ 键盘 */
+  document.addEventListener('keydown', function (e) {
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    var k = e.key;
+
+    if (k === 'ArrowRight' || k === 'ArrowDown' || k === ' ' || k === 'PageDown') {
+      show(idx + 1, 1); e.preventDefault();
+    } else if (k === 'ArrowLeft' || k === 'ArrowUp' || k === 'PageUp') {
+      show(idx - 1, -1); e.preventDefault();
+    } else if (k === 'Home') { show(0, -1); }
+    else if (k === 'End') { show(slides.length - 1, 1); }
+    else if (k === 'Escape') { closeOutline(); closeLightbox(); }
+    else if (k === 't' || k === 'T') { toggleTheme(); }
+    else if (k === 'o' || k === 'O') {
+      outline && outline.classList.contains('open') ? closeOutline() : openOutline();
+    } else if (k === 'f' || k === 'F') {
+      if (document.fullscreenElement) document.exitFullscreen();
+      else if (root.requestFullscreen) root.requestFullscreen();
+    }
+  });
+
+  /* ---------------------------------------------------------- 触摸滑动 */
+  var tx = 0, ty = 0;
+  document.addEventListener('touchstart', function (e) {
+    if (e.touches.length !== 1) return;
+    tx = e.touches[0].clientX; ty = e.touches[0].clientY;
+  }, { passive: true });
+
+  document.addEventListener('touchend', function (e) {
+    if (e.changedTouches.length !== 1) return;
+    var dx = e.changedTouches[0].clientX - tx;
+    var dy = e.changedTouches[0].clientY - ty;
+    if (Math.abs(dx) < 56 || Math.abs(dx) < Math.abs(dy)) return;
+    dx < 0 ? show(idx + 1, 1) : show(idx - 1, -1);
+  }, { passive: true });
+
+  /* ------------------------------------------------------ 初始态与提示 */
+  var initial = parseInt(String(location.hash).replace('#', ''), 10);
+  show(isNaN(initial) ? 0 : initial - 1);
+
+  window.addEventListener('hashchange', function () {
+    var n = parseInt(String(location.hash).replace('#', ''), 10);
+    if (!isNaN(n) && n - 1 !== idx) show(n - 1);
+  });
+
+  if (hint) {
+    setTimeout(function () { hint.classList.add('show'); }, 500);
+    setTimeout(function () { hint.classList.remove('show'); }, 5200);
+  }
+
+  window.addEventListener('resize', updateChrome);
+})();
+
+</script>
+</body>
+</html>

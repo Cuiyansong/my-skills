@@ -8,7 +8,8 @@
 
 | 目录 | 名称 | 说明 | 运行依赖 |
 |---|---|---|---|
-| `jbf-ppt-skills/` | JBF 大数据 PPT 设计专家 | 从 Markdown 大纲生成京北方内部风格的 PowerPoint（并导出 HTML 幻灯片） | Python 3.8+、python-pptx；视觉 QA 需 LibreOffice |
+| `jbf-ppt-skills/` | JBF 大数据 PPT 设计专家 | 从 Markdown 大纲生成京北方内部风格的 PowerPoint（并导出像素级 HTML） | Python 3.8+、python-pptx；视觉 QA 需 LibreOffice |
+| `jbf-hppt-skills/` | JBF HPPT 设计专家 | 把 .pptx 转成单文件、可翻页、可点击交互的 HTML 幻灯片（明暗双主题） | Python 3.8+、python-pptx |
 | `react-skills/` | React 前端专家 | React 组件化、状态管理、性能优化 | 无（纯指令） |
 | `backend-skills/` | 后端开发专家 | 架构设计、数据库、缓存、消息队列、微服务 | 无（纯指令） |
 | `task-planner-skills/` | Task Planner 专家 | 任务管理、日程规划、时间追踪、团队协作 | 无（纯指令） |
@@ -18,8 +19,8 @@
 | 项目 | 版本 | 说明 |
 |---|---|---|
 | Git | 任意 | 获取仓库 |
-| Python | 3.8+ | 仅 `jbf-ppt-skills` 需要 |
-| python-pptx | 1.0+ | 仅 `jbf-ppt-skills` 需要 |
+| Python | 3.8+ | `jbf-ppt-skills`、`jbf-hppt-skills` 需要 |
+| python-pptx | 1.0+ | `jbf-ppt-skills`、`jbf-hppt-skills` 需要 |
 
 ```bash
 pip install python-pptx
@@ -38,13 +39,13 @@ git clone https://github.com/Cuiyansong/my-skills.git
 cd my-skills
 ```
 
-然后把需要的技能目录复制到你的客户端技能目录（见下方「技能目录位置」）。例如安装全部 4 个技能：
+然后把需要的技能目录复制到你的客户端技能目录（见下方「技能目录位置」）。例如安装全部 5 个技能：
 
 ```bash
 # 目标目录按你的客户端调整
 DEST="$HOME/.agents/skills"
 mkdir -p "$DEST"
-cp -R react-skills backend-skills task-planner-skills jbf-ppt-skills "$DEST/"
+cp -R react-skills backend-skills task-planner-skills jbf-ppt-skills jbf-hppt-skills "$DEST/"
 ```
 
 只装某一个技能：
@@ -139,6 +140,35 @@ python scripts/build_deck.py 大纲.md -o 输出.pptx \
 |---|---|---|---|
 | 结构层 | 默认执行 | 页数、空页、占位符残留、shape 越界、内容丢失 | 无 |
 | 视觉层 | `--qa` 或 `qa.py` | 渲染成图 + 文字越界/压页脚 | LibreOffice、pymupdf、Pillow |
+
+### jbf-hppt-skills（PPT → 可交互 HTML 幻灯片）
+
+把一个 `.pptx` 转成单文件、可翻页、可点击交互的 HTML。产物是把 CSS / JS / 图片
+全部内联的单个 `.html`，双击即放映，发给别人也不用带附件。
+
+```bash
+cd "$HOME/.agents/skills/jbf-hppt-skills"
+
+python scripts/build_html.py 演示.pptx                  # → 演示.html
+python scripts/build_html.py 演示.pptx --theme light    # 默认明亮主题
+python scripts/build_html.py 演示.pptx --no-images      # 不嵌图片，体积更小
+python scripts/build_html.py 演示.pptx --json           # 另存结构化数据
+```
+
+| 能力 | 说明 |
+|---|---|
+| 翻页 | `←→` `空格` `Home` `End`、点击左右空白区、触摸滑动、底部导航点 |
+| 主题 | 暗色 / 明亮，`T` 键或右上角按钮切换，`localStorage` 记忆 |
+| 点击交互 | 卡片聚焦、表格行高亮、目录条目跳转、图片灯箱、长列表折叠 |
+| 目录 | `O` 键或左下角按钮呼出全页目录，点击直达 |
+| 其他 | `F` 全屏、顶部进度条、页码、响应式、打印友好 |
+
+设计规范见 `jbf-hppt-skills/references/DESIGN_SYSTEM.md`，页面类型与提取规则见
+`jbf-hppt-skills/references/SLIDE_MAPPING.md`。
+
+> 两个技能的分工：`jbf-ppt-skills` 的 `to_html.py` 是**像素级保真还原**
+> （绝对定位、体积大、与 PPT 一模一样）；`jbf-hppt-skills` 是**内容重排**
+> （响应式、可交互、可换主题、体积小、适合手机）。
 
 ### 其他技能
 
