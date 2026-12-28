@@ -418,6 +418,13 @@
   var initial = parseInt(String(location.hash).replace('#', ''), 10);
   show(isNaN(initial) ? 0 : initial - 1);
 
+  // 自动开始：打开页面就自动轮播，无需点播放
+  if (AP && AP.enabled && AP.autoStart) {
+    setTimeout(function () {
+      if (!apRunning) startAutoplay();
+    }, ((AP.autoStartDelay != null) ? AP.autoStartDelay : 0.8) * 1000);
+  }
+
   window.addEventListener('hashchange', function () {
     var n = parseInt(String(location.hash).replace('#', ''), 10);
     if (!isNaN(n) && n - 1 !== idx) show(n - 1);

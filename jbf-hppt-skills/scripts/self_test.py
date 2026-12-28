@@ -226,6 +226,7 @@ def main() -> int:
     check("默认启用自动播放", _ap_ok)
     check("含播放按钮", 'data-nav="play"' in doc)
     check("含阶段动画样式", "steps-mode" in doc and "data-step" in doc)
+    check("默认打开即自动开始", '"autoStart": true' in doc)
     check("默认 2s 间隔", '"defaultDuration": 2.0' in doc,
           doc[doc.find("__AUTOPLAY__"):][:90])
 
@@ -261,6 +262,12 @@ def main() -> int:
         "slides": {"4": {"focus": True}}})
     check("focus 配置注入页面", '"focus": true' in _fc)
     check("运行时支持轮流聚焦", "cfg.focus" in _rt and "runFocus" in _rt)
+    check("运行时支持打开即自动播放",
+          "AP.autoStart" in _rt and "startAutoplay()" in _rt)
+    _nas = load_autoplay(_NS(no_autoplay=False, interval=2.0, slide_delay=1.5,
+                             autoplay_config=None, no_auto_start=True))
+    check("--no-auto-start 生效", _nas.get("autoStart") is False,
+          str(_nas.get("autoStart")))
 
     # describe_steps 与实际渲染的步骤元素数一致（前后端规则不能漂移）
     _steps = describe_steps(data)

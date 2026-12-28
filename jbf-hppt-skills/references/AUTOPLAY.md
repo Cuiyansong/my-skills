@@ -9,6 +9,7 @@
 
 | 项 | 默认值 | CLI 覆盖 |
 |---|---|---|
+| 打开页面后 | **自动开始播放**，无需点击 | `--no-auto-start` |
 | 每个元素停留 | **2 秒** | `--interval 3` |
 | 一页播完到下一页 | 1.5 秒 | `--slide-delay 1` |
 | 元素出场顺序 | **从左到右、从上到下**（即渲染顺序） | 配置文件 `order` |
@@ -19,10 +20,14 @@
 
 ## 2. 触发方式
 
+**打开页面 0.8 秒后自动开始播放**（`autoStart: true`，默认）。
+如果想手动控制，用 `--no-auto-start` 生成，或打开后按 `P` 暂停。
+
 | 操作 | 效果 |
 |---|---|
-| 点底部导航的 `▶` | 从当前页开始播放 |
-| 按 `P` | 同上 / 再按暂停 |
+| （打开页面） | 自动从当前页开始轮播 |
+| 点底部导航 `▶` / 按 `P` | 手动开始或暂停 |
+| `--no-auto-start` | 打开时不自动开始，需点 ▶ |
 | 播放中翻页（`←→`、点击、滑动） | 新页自动从第 1 步继续播 |
 | 播放中再点 `▶`（已变 `⏸`） | 暂停，页内元素全部显示 |
 | 最后一页播完 | 自动停止，按钮回到 `▶` |
@@ -88,6 +93,8 @@ JSON，通过 `--autoplay-config` 传入：
 |---|---|
 | `defaultDuration` | 全局默认每步时长（秒），省略则用 `--interval` |
 | `slideDelay` | 一页播完到下一页的等待（秒） |
+| `autoStart` | 打开页面是否自动开始（默认 `true`） |
+| `autoStartDelay` | 自动开始前的等待（秒，默认 0.8） |
 | `slides."N"` | 第 N 页（1 开始）的配置，三种写法都支持 |
 | └ `order` | 出场顺序，值是 `--dump-steps` 里的序号；省略 = 默认顺序 |
 | └ `durations` | 与 **播放顺序**对应的时长数组；可只写前几项 |
@@ -172,6 +179,9 @@ python scripts/build_html.py 演示.pptx --autoplay-config ap.json
 
 # 第 4 页的卡片改为轮流聚焦
 python scripts/build_html.py 演示.pptx --focus-pages 4
+
+# 不自动开始（打开后需点 ▶）
+python scripts/build_html.py 演示.pptx --no-auto-start
 
 # 关闭自动播放（不生成播放按钮）
 python scripts/build_html.py 演示.pptx --no-autoplay

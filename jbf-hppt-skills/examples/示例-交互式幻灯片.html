@@ -575,7 +575,7 @@ figcaption { color: var(--muted); font-size: var(--fs-xs); margin-top: 6px; }
 
 <div class="hint">←/→ 翻页 · P 播放 · T 主题 · O 目录 · F 全屏</div>
 
-<script>window.__AUTOPLAY__ = {"enabled": true, "defaultDuration": 2.0, "slideDelay": 1.5, "slides": {"4": {"focus": true}}};</script>
+<script>window.__AUTOPLAY__ = {"enabled": true, "autoStart": true, "defaultDuration": 2.0, "slideDelay": 1.5, "slides": {"4": {"focus": true}}};</script>
 <script>
 /* ==========================================================================
    JBF HPPT 运行时
@@ -996,6 +996,13 @@ figcaption { color: var(--muted); font-size: var(--fs-xs); margin-top: 6px; }
   /* ------------------------------------------------------ 初始态与提示 */
   var initial = parseInt(String(location.hash).replace('#', ''), 10);
   show(isNaN(initial) ? 0 : initial - 1);
+
+  // 自动开始：打开页面就自动轮播，无需点播放
+  if (AP && AP.enabled && AP.autoStart) {
+    setTimeout(function () {
+      if (!apRunning) startAutoplay();
+    }, ((AP.autoStartDelay != null) ? AP.autoStartDelay : 0.8) * 1000);
+  }
 
   window.addEventListener('hashchange', function () {
     var n = parseInt(String(location.hash).replace('#', ''), 10);

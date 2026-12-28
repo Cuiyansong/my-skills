@@ -134,6 +134,7 @@ def convert(pptx_path: str, html_path: str | None = None,
     if autoplay is None:      # 与 CLI 默认保持一致：启用，每步 2s
         autoplay = {
             "enabled": True,
+            "autoStart": True,
             "defaultDuration": DEFAULT_INTERVAL,
             "slideDelay": DEFAULT_SLIDE_DELAY,
             "slides": {},
@@ -154,6 +155,7 @@ def load_autoplay(args) -> dict:
     """按 CLI 参数与配置文件构造自动播放配置。"""
     cfg: dict = {
         "enabled": not args.no_autoplay,
+        "autoStart": not getattr(args, "no_auto_start", False),
         "defaultDuration": float(args.interval),
         "slideDelay": float(args.slide_delay),
         "slides": {},
@@ -165,6 +167,10 @@ def load_autoplay(args) -> dict:
             cfg["defaultDuration"] = float(user["defaultDuration"])
         if "slideDelay" in user:
             cfg["slideDelay"] = float(user["slideDelay"])
+        if "autoStart" in user:
+            cfg["autoStart"] = bool(user["autoStart"])
+        if "autoStartDelay" in user:
+            cfg["autoStartDelay"] = float(user["autoStartDelay"])
         cfg["slides"] = user.get("slides", {})
 
     # --focus-pages：把这些页的 focus 置为 true（自动选中本页卡片）
@@ -204,6 +210,8 @@ def main(argv: list[str] | None = None) -> int:
                     help="自动播放配置文件（JSON，可按页指定 order / durations）")
     ap.add_argument("--no-autoplay", action="store_true",
                     help="不启用自动播放（默认启用）")
+    ap.add_argument("--no-auto-start", action="store_true",
+                    help="打开页面时不自动开始，需点 ▶ 或按 P 启动（默认自动开始）")
     ap.add_argument("--dump-steps", action="store_true",
                     help="打印每页的播放步骤编号清单，便于编写配置")
     ap.add_argument("--focus-pages", default=None,
@@ -243,7 +251,8 @@ def main(argv: list[str] | None = None) -> int:
     if cfg["enabled"]:
         n_custom = len(cfg.get("slides") or {})
         print(f"  自动播放：每步 {cfg['defaultDuration']}s，"
-              f"翻页间隔 {cfg['slideDelay']}s"
+              f"翻页间隔 {cfg['slideDelay']}s，"
+              f"{'打开即自动开始' if cfg.get('autoStart') else '需手动开始'}"
               + (f"，自定义 {n_custom} 页" if n_custom else ""))
     else:
         print("  自动播放：未启用（--no-autoplay）")

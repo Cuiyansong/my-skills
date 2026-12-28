@@ -35,6 +35,7 @@ python scripts/build_html.py 演示.pptx --interval 3 --slide-delay 2
 python scripts/build_html.py 演示.pptx --dump-steps       # 打印每页步骤编号
 python scripts/build_html.py 演示.pptx --autoplay-config ap.json  # 按页定制
 python scripts/build_html.py 演示.pptx --focus-pages 4    # 该页卡片改为轮流聚焦
+python scripts/build_html.py 演示.pptx --no-auto-start    # 打开时不自动开始
 python scripts/build_html.py 演示.pptx --no-autoplay      # 关闭自动播放
 ```
 
@@ -59,7 +60,7 @@ python scripts/build_html.py 演示.pptx --no-autoplay      # 关闭自动播放
 | 点击交互 | 见下表 |
 | 目录 | `O` 键或左下角按钮呼出全页目录，点击直达；TOC 页条目也可直接点击跳转 |
 | 全屏 | `F` 键 |
-| **自动播放** | 点击 `▶` 或按 `P`，页内元素逐个出场，播完自动翻页；默认每步 2s、从左到右从上到下 |
+| **自动播放** | **打开页面即自动轮播**，页内元素逐个出场，播完自动翻页；默认每步 2s、从左到右从上到下。`P` 暂停 |
 | 响应式 | 手机单列、桌面多列网格；内容自动垂直居中且溢出可滚动 |
 | 打印 | `@media print` 下逐页铺满 A4 横向，可直接打印或存 PDF |
 
@@ -78,7 +79,8 @@ python scripts/build_html.py 演示.pptx --no-autoplay      # 关闭自动播放
 
 详见 [`references/AUTOPLAY.md`](references/AUTOPLAY.md)。要点：
 
-- **默认开启**：每步 2s、从左到右从上到下（即渲染顺序），点 `▶` / `P` 开始
+- **默认开启且自动开始**：打开页面 0.8s 后自动轮播；每步 2s、从左到右从上到下
+- 想手动控制：`--no-auto-start` 生成，或播放中按 `P` 暂停
 - **播完自动翻页**，最后一页播完自动停止；暂停时元素全部恢复可见
 - 静态查看不受影响，不点播放时元素照常显示
 - 按页定制：`--dump-steps` 拿到步骤编号 → 写 JSON →
@@ -136,7 +138,7 @@ python scripts/build_html.py 演示.pptx --no-autoplay      # 关闭自动播放
 ## 自测
 
 ```bash
-python scripts/self_test.py     # 57 项断言，不依赖外部 pptx
+python scripts/self_test.py     # 60 项断言，不依赖外部 pptx
 ```
 
 规范遵循 agentskills.io（`skills-ref validate`）。
